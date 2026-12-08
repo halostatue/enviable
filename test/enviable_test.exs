@@ -99,7 +99,9 @@ defmodule EnviableTest do
     test "unset variables are still errors" do
       assert :error == Enviable.fetch_env_as(@test_var, :integer, default: 5)
 
-      assert_raise System.EnvError, fn -> Enviable.fetch_env_as!(@test_var, :integer, default: 5) end
+      assert_raise System.EnvError, fn ->
+        Enviable.fetch_env_as!(@test_var, :integer, default: 5)
+      end
     end
 
     test "other options are still validated" do

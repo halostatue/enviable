@@ -3,7 +3,7 @@ defmodule Enviable do
   Enviable is a collection of functions to improve Elixir project configuration via
   environment variables as proposed under the [12-factor][12f] application model. It works
   well with configuration environment loaders like [Dotenvy][Dotenvy] or [Nvir][nvir] and
-  provides robust value conversion like [jetenv][jetenv].
+  provides robust value conversion like [Jetenv][jetenv].
 
   Enviable and `Enviable.Codex` are alternative interfaces for the same purpose. They are
   not interoperable. Use one or the other, not both in the same module.
@@ -66,7 +66,7 @@ defmodule Enviable do
 
     The default JSON engine is `JSON` if Elixir's `m:JSON` is available, `:json` if the
     Erlang/OTP `m::json` module is available (Erlang/OTP 27+) or provided by
-    [json_polyfill][jp]. Otherwise, [Jason][jason] is the default engine.
+    [`json_polyfill`][jp]. Otherwise, [Jason][jason] is the default engine.
 
     ```elixir
     config :enviable, :json_engine, :thoas
@@ -450,7 +450,10 @@ defmodule Enviable do
           boolean() | [unquote(Schema.option_typespec(:boolean))]
         ) :: boolean() | term()
   def get_env_as_boolean(varname, opts \\ [])
-  def get_env_as_boolean(varname, default) when is_boolean(default), do: get_env_as(varname, :boolean, default: default)
+
+  def get_env_as_boolean(varname, default) when is_boolean(default),
+    do: get_env_as(varname, :boolean, default: default)
+
   def get_env_as_boolean(varname, opts), do: get_env_as(varname, :boolean, opts)
 
   @doc """
@@ -625,8 +628,9 @@ defmodule Enviable do
         ) :: nil | float()
   def get_env_as_float(varname, opts \\ [])
 
-  def get_env_as_float(varname, default) when is_binary(default) or is_float(default) or is_integer(default),
-    do: get_env_as(varname, :float, default: default)
+  def get_env_as_float(varname, default)
+      when is_binary(default) or is_float(default) or is_integer(default),
+      do: get_env_as(varname, :float, default: default)
 
   def get_env_as_float(varname, opts), do: get_env_as(varname, :float, opts)
 
@@ -1272,8 +1276,11 @@ defmodule Enviable do
   @spec fetch_env_as(String.t(), Conversion.conversion(), keyword()) :: {:ok, term()} | :error
   def fetch_env_as(varname, type, opts \\ []) when is_list(opts) do
     case Codex.fetch_env(varname) do
-      :error -> :error
-      {:ok, value} -> {:ok, Conversion.convert_as(value, type, Keyword.drop(opts, [:default, :or_raise]))}
+      :error ->
+        :error
+
+      {:ok, value} ->
+        {:ok, Conversion.convert_as(value, type, Keyword.drop(opts, [:default, :or_raise]))}
     end
   end
 
@@ -1925,7 +1932,11 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_url_base64(
           String.t(),
-          [unquote(Schema.option_typespec(:url_base64, as: :encoded, except: [:default, :or_raise]))]
+          [
+            unquote(
+              Schema.option_typespec(:url_base64, as: :encoded, except: [:default, :or_raise])
+            )
+          ]
         ) :: :error | {:ok, term()}
   def fetch_env_as_url_base64(varname, opts \\ []) do
     {type, opts} =
@@ -2344,13 +2355,17 @@ defmodule Enviable do
     @doc group: "Conversion"
     @spec get_env_as_decimal(
             String.t(),
-            Decimal.t() | float() | integer() | String.t() | [unquote(Schema.option_typespec(:decimal))]
+            Decimal.t()
+            | float()
+            | integer()
+            | String.t()
+            | [unquote(Schema.option_typespec(:decimal))]
           ) :: Decimal.t() | nil
     def get_env_as_decimal(varname, opts \\ [])
 
     def get_env_as_decimal(varname, default)
-        when is_binary(default) or is_float(default) or is_integer(default) or is_struct(default, Decimal),
-        do: get_env_as(varname, :decimal, default: default)
+        when is_binary(default) or is_float(default) or is_integer(default) or
+               is_struct(default, Decimal), do: get_env_as(varname, :decimal, default: default)
 
     def get_env_as_decimal(varname, opts), do: get_env_as(varname, :decimal, opts)
 
@@ -2980,7 +2995,10 @@ defmodule Enviable do
           timeout()
           | String.t()
           | Duration.t()
-          | [unquote(Schema.option_typespec(:timeout)) | {Conversion.timeout_unit(), non_neg_integer()}]
+          | [
+              unquote(Schema.option_typespec(:timeout))
+              | {Conversion.timeout_unit(), non_neg_integer()}
+            ]
         ) :: timeout()
   def get_env_as_timeout(varname, opts \\ [])
 
@@ -3089,8 +3107,9 @@ defmodule Enviable do
         ) :: Duration.t()
   def get_env_as_duration(varname, opts \\ [])
 
-  def get_env_as_duration(varname, default) when is_struct(default, Duration) or is_binary(default),
-    do: get_env_as(varname, :duration, default: default)
+  def get_env_as_duration(varname, default)
+      when is_struct(default, Duration) or is_binary(default),
+      do: get_env_as(varname, :duration, default: default)
 
   def get_env_as_duration(varname, opts), do: get_env_as(varname, :duration, opts)
 

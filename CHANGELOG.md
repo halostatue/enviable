@@ -142,7 +142,7 @@ Use `Enviable.Value.set?/1` and `Enviable.Value.unset?/1` to determine whether
 the value is set or unset. Within the Codex interface, `Value` can be passed
 to all environment functions (such as `get_env/1,2` and `put_env_new/1,2`).
 
-### Breaking changes
+### Breaking Changes
 
 - Conversion options validation has been moved from a hand-written mess to
   [NimbleOptions][nimble_options] schemas. This changes where and how some
@@ -219,7 +219,7 @@ to all environment functions (such as `get_env/1,2` and `put_env_new/1,2`).
   support for `timeout` conversions to parse ISO 8601 duration
   representations.
 
-- Added [usage rules](./usage-rules.md) for use with [`usage_rules`][urules].
+- Added [usage rules](usage-rules.md) for use with [`usage_rules`][urules].
 
   The usage rules were built with the assistance of [Kiro][kiro].
 
@@ -287,8 +287,8 @@ to all environment functions (such as `get_env/1,2` and `put_env_new/1,2`).
 - Fixed a bug with `:downcase` conversions and nil values.
 
 - Added a compile-time configuration option to change the default boolean
-  `:downcase` option. The default value is currently `false` (do not
-  downcase).
+  `:downcase` option. The default value is currently `false` (do not apply
+  `downcase`).
 
   The next major version of Enviable will change this to `:default`, as it
   should not matter whether the matched value is `true`, `TRUE`, or `True` for
@@ -362,6 +362,8 @@ to all environment functions (such as `get_env/1,2` and `put_env_new/1,2`).
 ## 1.0.0 / 2024-12-10
 
 - Initial release.
+
+<!-- rumdl-disable MD057 -->
 
 [credo]: https://github.com/rrrene/credo
 [decimal]: https://hexdocs.pm/decimal/readme.html

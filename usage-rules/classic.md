@@ -1,8 +1,9 @@
 # Enviable (classic interface)
 
-The classic `Enviable` interface combines retrieval and conversion in one call.
-It is fully supported; `Enviable.Codex` (see `enviable:codex`) is recommended
-for new projects. See `enviable:conversions` for the full conversion catalog.
+The classic `Enviable` interface combines retrieval and conversion in one
+call. It is fully supported; `Enviable.Codex` (see `enviable:codex`) is
+recommended for new projects. See `enviable:conversions` for the full
+conversion catalog.
 
 ```elixir
 import Enviable
@@ -23,11 +24,15 @@ get_env("PORT", "4000")    # String, with default
 
 Each conversion type has three variants:
 
+<!-- rumdl-disable MD013 -->
+
 | Variant                  | Returns                     | Use when                            |
 | ------------------------ | --------------------------- | ----------------------------------- |
 | `fetch_env_as_TYPE!/1,2` | converted value, or raises  | required; crash if missing/invalid  |
 | `fetch_env_as_TYPE/1,2`  | `{:ok, value}` \| `:error`  | required; handle absence explicitly |
 | `get_env_as_TYPE/2`      | converted value, or default | optional, with a default            |
+
+<!-- rumdl-enable MD013 -->
 
 ```elixir
 config :my_app,
@@ -41,8 +46,8 @@ config :my_app,
 
 ### Generic conversion
 
-When the type is dynamic, use the generic functions with a conversion type (see
-`enviable:conversions`):
+When the type is dynamic, use the generic functions with a conversion type
+(see `enviable:conversions`):
 
 ```elixir
 get_env_as("PORT", :integer, default: 4000)
@@ -52,8 +57,8 @@ fetch_env_as!("PORT", :integer)       # raises on error
 
 ## Choosing a presence variant
 
-- **`fetch_env_as_TYPE!/1`** — the variable is required and the app should crash
-  immediately if it is missing or invalid.
+- **`fetch_env_as_TYPE!/1`** — the variable is required and the app should
+  crash immediately if it is missing or invalid.
 - **`fetch_env_as_TYPE/1`** — required, but you want to pattern-match
   `{:ok, value}` / `:error` and build conditional configuration.
 - **`get_env_as_TYPE/2`** — optional, with a sensible default.
@@ -86,6 +91,6 @@ delete_env("MY_VAR")
 
 `Enviable` is implemented over `Enviable.Codex` and no longer delegates to
 `System`. Its readers still return plain strings (or `nil`), never
-`Enviable.Value`. `fetch_env/1`, `fetch_env!/1`, `get_env/2`, and `delete_env/1`
-also accept an `Enviable.Value` as the variable, and `put_env/1,2` /
-`put_env_new/1,2` accept one as the variable or value.
+`Enviable.Value`. `fetch_env/1`, `fetch_env!/1`, `get_env/2`, and
+`delete_env/1` also accept an `Enviable.Value` as the variable, and
+`put_env/1,2` / `put_env_new/1,2` accept one as the variable or value.

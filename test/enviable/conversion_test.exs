@@ -498,10 +498,24 @@ defmodule Enviable.ConversionTest do
       assert :notice == convert_as(nil, :log_level, default: "notice")
     end
 
-    for level <- [:emergency, :alert, :critical, :error, :warning, :warn, :notice, :info, :debug, :all, :none] do
+    for level <- [
+          :emergency,
+          :alert,
+          :critical,
+          :error,
+          :warning,
+          :warn,
+          :notice,
+          :info,
+          :debug,
+          :all,
+          :none
+        ] do
       test "value #{level}" do
         assert unquote(level) == convert_as(Atom.to_string(unquote(level)), :log_level)
-        assert unquote(level) == convert_as(String.upcase(Atom.to_string(unquote(level))), :log_level)
+
+        assert unquote(level) ==
+                 convert_as(String.upcase(Atom.to_string(unquote(level))), :log_level)
       end
     end
 
@@ -575,7 +589,10 @@ defmodule Enviable.ConversionTest do
     end
 
     test "invalid allowed" do
-      assert_config_error("invalid `:allowed` value (expected a list of modules)", "on", :module, allowed: 3)
+      assert_config_error("invalid `:allowed` value (expected a list of modules)", "on", :module,
+        allowed: 3
+      )
+
       assert_config_error("`:allowed` cannot be empty", "on", :module, allowed: [])
     end
   end
@@ -629,7 +646,12 @@ defmodule Enviable.ConversionTest do
     end
 
     test "invalid allowed" do
-      assert_config_error("invalid `:allowed` value (expected a list of modules)", "on", :safe_module, allowed: 3)
+      assert_config_error(
+        "invalid `:allowed` value (expected a list of modules)",
+        "on",
+        :safe_module,
+        allowed: 3
+      )
 
       assert_config_error("`:allowed` cannot be empty", "on", :safe_module, allowed: [])
     end
@@ -677,7 +699,12 @@ defmodule Enviable.ConversionTest do
     end
 
     test "certificates PEM invalid filter", %{cert_pem: value} do
-      assert_config_error("invalid `:filter` value (expected boolean or one of :cert, :key)", value, :pem, filter: nil)
+      assert_config_error(
+        "invalid `:filter` value (expected boolean or one of :cert, :key)",
+        value,
+        :pem,
+        filter: nil
+      )
     end
   end
 
@@ -745,7 +772,12 @@ defmodule Enviable.ConversionTest do
     end
 
     test "invalid case option" do
-      assert_config_error("invalid `:case` value (expected one of :lower, :mixed, :upper)", "ff", :base16, case: :foo)
+      assert_config_error(
+        "invalid `:case` value (expected one of :lower, :mixed, :upper)",
+        "ff",
+        :base16,
+        case: :foo
+      )
     end
   end
 
@@ -785,11 +817,18 @@ defmodule Enviable.ConversionTest do
     end
 
     test "invalid case option" do
-      assert_config_error("invalid `:case` value (expected one of :lower, :mixed, :upper)", "ff", :base32, case: :foo)
+      assert_config_error(
+        "invalid `:case` value (expected one of :lower, :mixed, :upper)",
+        "ff",
+        :base32,
+        case: :foo
+      )
     end
 
     test "invalid padding option" do
-      assert_config_error("invalid `:padding` value (expected boolean)", "ff", :base32, padding: nil)
+      assert_config_error("invalid `:padding` value (expected boolean)", "ff", :base32,
+        padding: nil
+      )
     end
   end
 
@@ -829,11 +868,18 @@ defmodule Enviable.ConversionTest do
     end
 
     test "invalid case option" do
-      assert_config_error("invalid `:case` value (expected one of :lower, :mixed, :upper)", "ff", :hex32, case: :foo)
+      assert_config_error(
+        "invalid `:case` value (expected one of :lower, :mixed, :upper)",
+        "ff",
+        :hex32,
+        case: :foo
+      )
     end
 
     test "invalid padding option" do
-      assert_config_error("invalid `:padding` value (expected boolean)", "ff", :hex32, padding: nil)
+      assert_config_error("invalid `:padding` value (expected boolean)", "ff", :hex32,
+        padding: nil
+      )
     end
   end
 
@@ -865,7 +911,10 @@ defmodule Enviable.ConversionTest do
       assert ctx.data == convert_as(ctx.base64, :base64, ignore_whitespace: false)
       assert ctx.data == convert_as(trim_padding(ctx.base64), :base64, ignore_whitespace: false)
       assert_conversion_error(split_lines(ctx.base64), :base64, ignore_whitespace: false)
-      assert_conversion_error(split_lines(trim_padding(ctx.base64)), :base64, ignore_whitespace: false)
+
+      assert_conversion_error(split_lines(trim_padding(ctx.base64)), :base64,
+        ignore_whitespace: false
+      )
     end
 
     test "value as {:base64, :pem}", ctx do
@@ -879,7 +928,9 @@ defmodule Enviable.ConversionTest do
     end
 
     test "invalid padding option" do
-      assert_config_error("invalid `:padding` value (expected boolean)", "ff", :base64, padding: nil)
+      assert_config_error("invalid `:padding` value (expected boolean)", "ff", :base64,
+        padding: nil
+      )
     end
   end
 
@@ -893,7 +944,9 @@ defmodule Enviable.ConversionTest do
     end
 
     test "invalid default" do
-      assert_config_error("invalid `:default` value (expected string or a list)", "1,2;3", :list, default: 3)
+      assert_config_error("invalid `:default` value (expected string or a list)", "1,2;3", :list,
+        default: 3
+      )
     end
 
     test "defaults" do
@@ -917,7 +970,8 @@ defmodule Enviable.ConversionTest do
     end
 
     test "binary pattern delimiter" do
-      assert ["1", "2", "3"] == convert_as("1,2;3", :list, delimiter: :binary.compile_pattern([",", ";"]))
+      assert ["1", "2", "3"] ==
+               convert_as("1,2;3", :list, delimiter: :binary.compile_pattern([",", ";"]))
     end
 
     test "invalid delimiter" do
@@ -938,7 +992,12 @@ defmodule Enviable.ConversionTest do
     end
 
     test "invalid parts" do
-      assert_config_error("invalid `:parts` value (expected :infinity or positive integer)", "1,2,3", :list, parts: -1)
+      assert_config_error(
+        "invalid `:parts` value (expected :infinity or positive integer)",
+        "1,2,3",
+        :list,
+        parts: -1
+      )
     end
 
     test "trim: true" do
@@ -950,7 +1009,9 @@ defmodule Enviable.ConversionTest do
     end
 
     test "invalid trim" do
-      assert_config_error("invalid `:trim` value (expected boolean)", "1,,3", :list, trim: :invalid)
+      assert_config_error("invalid `:trim` value (expected boolean)", "1,,3", :list,
+        trim: :invalid
+      )
     end
 
     @delimiter_re ~r/1(?<a>2)3(?<b>4)/
@@ -975,12 +1036,20 @@ defmodule Enviable.ConversionTest do
 
     test "include_captures: true" do
       assert ["1", "2", "3", "4", ""] ==
-               convert_as("1234", :list, delimiter: @delimiter_re, include_captures: true, on: :all_names)
+               convert_as("1234", :list,
+                 delimiter: @delimiter_re,
+                 include_captures: true,
+                 on: :all_names
+               )
     end
 
     test "include_captures: false" do
       assert ["1", "3", ""] ==
-               convert_as("1234", :list, delimiter: @delimiter_re, on: :all_names, include_captures: false)
+               convert_as("1234", :list,
+                 delimiter: @delimiter_re,
+                 on: :all_names,
+                 include_captures: false
+               )
     end
 
     test "invalid include_captures" do
@@ -1065,14 +1134,27 @@ defmodule Enviable.ConversionTest do
     end
 
     test "invalid default" do
-      assert_config_error("invalid `:default` value (expected Duration or string)", "5s", :duration, default: 1.5)
+      assert_config_error(
+        "invalid `:default` value (expected Duration or string)",
+        "5s",
+        :duration,
+        default: 1.5
+      )
 
-      assert_config_error("invalid `:default` value (expected Duration or string)", "5s", :duration,
+      assert_config_error(
+        "invalid `:default` value (expected Duration or string)",
+        "5s",
+        :duration,
         default: [bad: :list]
       )
 
-      assert_config_error("`:default` is not a valid ISO 8601 duration", "5s", :duration, default: "X")
-      assert_config_error("`:default` is not a valid ISO 8601 duration", "5s", :duration, default: "15s s")
+      assert_config_error("`:default` is not a valid ISO 8601 duration", "5s", :duration,
+        default: "X"
+      )
+
+      assert_config_error("`:default` is not a valid ISO 8601 duration", "5s", :duration,
+        default: "15s s"
+      )
     end
   end
 
@@ -1097,14 +1179,23 @@ defmodule Enviable.ConversionTest do
       assert ctx.data == convert_as(ctx.url_base64, :url_base64, padding: true)
       assert ctx.data == convert_as(split_lines(ctx.url_base64), :url_base64, padding: true)
       assert_conversion_error(trim_padding(ctx.url_base64), :url_base64, padding: true)
-      assert_conversion_error(split_lines(trim_padding(ctx.url_base64)), :url_base64, padding: true)
+
+      assert_conversion_error(split_lines(trim_padding(ctx.url_base64)), :url_base64,
+        padding: true
+      )
     end
 
     test "value padding false (default) ignore whitespace false", ctx do
       assert ctx.data == convert_as(ctx.url_base64, :url_base64, ignore_whitespace: false)
-      assert ctx.data == convert_as(trim_padding(ctx.url_base64), :url_base64, ignore_whitespace: false)
+
+      assert ctx.data ==
+               convert_as(trim_padding(ctx.url_base64), :url_base64, ignore_whitespace: false)
+
       assert_conversion_error(split_lines(ctx.url_base64), :url_base64, ignore_whitespace: false)
-      assert_conversion_error(split_lines(trim_padding(ctx.url_base64)), :url_base64, ignore_whitespace: false)
+
+      assert_conversion_error(split_lines(trim_padding(ctx.url_base64)), :url_base64,
+        ignore_whitespace: false
+      )
     end
 
     test "value as {:url_base64, :pem}", ctx do
@@ -1112,13 +1203,18 @@ defmodule Enviable.ConversionTest do
     end
 
     test "invalid ignore_whitespace option" do
-      assert_config_error("invalid `:ignore_whitespace` value (expected boolean)", "ff", :url_base64,
+      assert_config_error(
+        "invalid `:ignore_whitespace` value (expected boolean)",
+        "ff",
+        :url_base64,
         ignore_whitespace: nil
       )
     end
 
     test "invalid padding option" do
-      assert_config_error("invalid `:padding` value (expected boolean)", "ff", :url_base64, padding: nil)
+      assert_config_error("invalid `:padding` value (expected boolean)", "ff", :url_base64,
+        padding: nil
+      )
     end
   end
 
@@ -1153,7 +1249,11 @@ defmodule Enviable.ConversionTest do
 
     test "some primitives cannot be list elements" do
       for type <- [:json, :elixir, :erlang, :pem] do
-        assert_unsupported_conversion_error("`#{inspect(type)}` values cannot be list elements", "1", {:list, type})
+        assert_unsupported_conversion_error(
+          "`#{inspect(type)}` values cannot be list elements",
+          "1",
+          {:list, type}
+        )
       end
     end
 
@@ -1166,7 +1266,11 @@ defmodule Enviable.ConversionTest do
     end
 
     test "unsupported types raise before conversion, even for unset values" do
-      assert_unsupported_conversion_error("`:json` values cannot be list elements", nil, {:list, :json})
+      assert_unsupported_conversion_error(
+        "`:json` values cannot be list elements",
+        nil,
+        {:list, :json}
+      )
     end
   end
 
@@ -1199,7 +1303,9 @@ defmodule Enviable.ConversionTest do
     end
 
     test "timeout defaults that cannot be converted to a timeout" do
-      assert_config_error("`:default` is not a valid timeout", nil, :timeout, default: Duration.new!(month: 1))
+      assert_config_error("`:default` is not a valid timeout", nil, :timeout,
+        default: Duration.new!(month: 1)
+      )
     end
 
     test "boolean truthy and falsy cannot be empty" do
@@ -1210,7 +1316,10 @@ defmodule Enviable.ConversionTest do
 
   describe "option validation" do
     test "unknown options are rejected" do
-      assert_config_error("unknown option `:bsae` (supported: `:base`, `:default`, `:or_raise`)", "1", :integer,
+      assert_config_error(
+        "unknown option `:bsae` (supported: `:base`, `:default`, `:or_raise`)",
+        "1",
+        :integer,
         bsae: 16
       )
     end
@@ -1226,7 +1335,9 @@ defmodule Enviable.ConversionTest do
     end
 
     test "options are rejected for conversions without options" do
-      assert_config_error("unknown option `:default` (supported: `:or_raise`)", "1", :elixir, default: 1)
+      assert_config_error("unknown option `:default` (supported: `:or_raise`)", "1", :elixir,
+        default: 1
+      )
     end
 
     test "options must be a keyword list" do
@@ -1235,11 +1346,18 @@ defmodule Enviable.ConversionTest do
 
     test "composite options are routed to each layer" do
       assert [255, 15] == convert_as("ff;f", {:list, :integer}, delimiter: ";", base: 16)
-      assert :red == convert_as(Base.encode16("RED"), {:base16, :atom}, case: :upper, downcase: true)
+
+      assert :red ==
+               convert_as(Base.encode16("RED"), {:base16, :atom}, case: :upper, downcase: true)
     end
 
     test "composite option errors name the requested type" do
-      assert_config_error("invalid `:base` value (expected an integer in 2..36)", "1", {:list, :integer}, base: 40)
+      assert_config_error(
+        "invalid `:base` value (expected an integer in 2..36)",
+        "1",
+        {:list, :integer},
+        base: 40
+      )
     end
 
     test "composite unknown options list both layers" do
@@ -1274,7 +1392,12 @@ defmodule Enviable.ConversionTest do
       end
 
       error =
-        assert_config_error("invalid `:default` value (expected integer or string)", nil, :integer, default: {:secret})
+        assert_config_error(
+          "invalid `:default` value (expected integer or string)",
+          nil,
+          :integer,
+          default: {:secret}
+        )
 
       refute Exception.message(error) =~ "secret"
     end
@@ -1289,7 +1412,10 @@ defmodule Enviable.ConversionTest do
       assert error.key == [:truthy, :falsy]
 
       error =
-        assert_config_error("unknown option `:bsae` (supported: `:base`, `:default`, `:or_raise`)", "1", :integer,
+        assert_config_error(
+          "unknown option `:bsae` (supported: `:base`, `:default`, `:or_raise`)",
+          "1",
+          :integer,
           bsae: 16
         )
 
@@ -1369,8 +1495,13 @@ defmodule Enviable.ConversionTest do
     end
 
     test "requires both :then and :else" do
-      assert_config_error("`:then` and `:else` must be provided together", "true", :boolean, then: :yes)
-      assert_config_error("`:then` and `:else` must be provided together", "true", :boolean, else: :no)
+      assert_config_error("`:then` and `:else` must be provided together", "true", :boolean,
+        then: :yes
+      )
+
+      assert_config_error("`:then` and `:else` must be provided together", "true", :boolean,
+        else: :no
+      )
     end
 
     test "maps list-element booleans" do
@@ -1380,7 +1511,15 @@ defmodule Enviable.ConversionTest do
 
   describe "encoded defaults" do
     test "enc and {enc, :string} defaults are decoded strings, returned as-is" do
-      for type <- [:base16, :base32, :hex32, :base64, :url_base64, {:base16, :string}, {:base64, :string}] do
+      for type <- [
+            :base16,
+            :base32,
+            :hex32,
+            :base64,
+            :url_base64,
+            {:base16, :string},
+            {:base64, :string}
+          ] do
         assert "RED" == convert_as(nil, type, default: "RED")
       end
     end
@@ -1395,11 +1534,16 @@ defmodule Enviable.ConversionTest do
       assert 5 == convert_as(nil, {:base16, :integer}, default: 5)
       assert 255 == convert_as(nil, {:base16, :integer}, default: "ff", base: 16)
       assert 30_000 == convert_as(nil, {:base64, :timeout}, default: "30s")
-      assert :red == convert_as(nil, {:base32, :atom}, default: "red", downcase: true, allowed: [:red])
+
+      assert :red ==
+               convert_as(nil, {:base32, :atom}, default: "red", downcase: true, allowed: [:red])
     end
 
     test "{enc, t} defaults are validated by t" do
-      assert_config_error("invalid `:default` value (expected integer or string)", nil, {:base16, :integer},
+      assert_config_error(
+        "invalid `:default` value (expected integer or string)",
+        nil,
+        {:base16, :integer},
         default: 3.5
       )
 
@@ -1410,9 +1554,17 @@ defmodule Enviable.ConversionTest do
     end
 
     test "{enc, t} rejects :default when t has no defaults" do
-      assert_config_error("unknown option `:default` (supported: `:or_raise`)", nil, {:base64, :elixir}, default: 1)
+      assert_config_error(
+        "unknown option `:default` (supported: `:or_raise`)",
+        nil,
+        {:base64, :elixir},
+        default: 1
+      )
 
-      assert_config_error("unknown option `:default` (supported: `:filter`, `:or_raise`)", nil, {:base64, :pem},
+      assert_config_error(
+        "unknown option `:default` (supported: `:filter`, `:or_raise`)",
+        nil,
+        {:base64, :pem},
         default: "x"
       )
     end
@@ -1458,7 +1610,10 @@ defmodule Enviable.ConversionTest do
     end
 
     test "list defaults are checked when the value is set" do
-      assert_config_error("a list `:default` must contain only strings or no strings", "7", {:list, :integer},
+      assert_config_error(
+        "a list `:default` must contain only strings or no strings",
+        "7",
+        {:list, :integer},
         default: [1, "2"]
       )
 
@@ -1479,7 +1634,12 @@ defmodule Enviable.ConversionTest do
     end
 
     test "a non-string, non-list default is rejected" do
-      assert_config_error("invalid `:default` value (expected string or a list)", nil, {:list, :integer}, default: 3)
+      assert_config_error(
+        "invalid `:default` value (expected string or a list)",
+        nil,
+        {:list, :integer},
+        default: 3
+      )
     end
 
     test "default element conversion failures name the default element" do
@@ -1512,7 +1672,11 @@ defmodule Enviable.ConversionTest do
       assert_raise Enviable.ConversionError,
                    ~S(could not convert environment map variable "PORT" to type integer),
                    fn ->
-                     Conversion.convert_as(%Value{name: "PORT", value: "x", source: :map}, :integer, [])
+                     Conversion.convert_as(
+                       %Value{name: "PORT", value: "x", source: :map},
+                       :integer,
+                       []
+                     )
                    end
     end
   end

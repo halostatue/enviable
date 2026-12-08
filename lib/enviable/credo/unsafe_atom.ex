@@ -122,8 +122,11 @@ if Code.ensure_loaded?(Credo.Check) do
 
     defp check_call(ctx, %{module: module, fun: fun, args: args, meta: meta}, permit_with_allowed) do
       case get_forbidden_call(module, fun, args, permit_with_allowed) do
-        {bad, suggestion, trigger} -> put_issue(ctx, issue_for(ctx, meta, bad, suggestion, trigger))
-        nil -> ctx
+        {bad, suggestion, trigger} ->
+          put_issue(ctx, issue_for(ctx, meta, bad, suggestion, trigger))
+
+        nil ->
+          ctx
       end
     end
 
@@ -133,7 +136,13 @@ if Code.ensure_loaded?(Credo.Check) do
 
       cond do
         fun in functions.direct ->
-          check_allowed_option(args, permit_with_allowed, name, "use :allowed option or #{safe_variant(fun)}", name)
+          check_allowed_option(
+            args,
+            permit_with_allowed,
+            name,
+            "use :allowed option or #{safe_variant(fun)}",
+            name
+          )
 
         fun in functions.generic ->
           check_generic(args, permit_with_allowed, name)
@@ -148,7 +157,8 @@ if Code.ensure_loaded?(Credo.Check) do
 
     defp safe_variant(fun), do: String.replace(to_string(fun), ~r/_(atom|module)/, "_safe_\\1")
 
-    defp check_generic([_var, type | rest], permit_with_allowed, name) when type in @unsafe_types do
+    defp check_generic([_var, type | rest], permit_with_allowed, name)
+         when type in @unsafe_types do
       check_allowed_option(
         rest,
         permit_with_allowed,
@@ -158,7 +168,8 @@ if Code.ensure_loaded?(Credo.Check) do
       )
     end
 
-    defp check_generic([_var, {type_wrapper, type} | rest], permit_with_allowed, name) when type in @unsafe_types do
+    defp check_generic([_var, {type_wrapper, type} | rest], permit_with_allowed, name)
+         when type in @unsafe_types do
       check_allowed_option(
         rest,
         permit_with_allowed,
@@ -187,8 +198,6 @@ if Code.ensure_loaded?(Credo.Check) do
       end
     end
 
-    # Finds `key` in any literal keyword list argument. Arguments are ASTs, so lists may
-    # contain anything (`[as]` is a list holding a variable AST).
     defp option_value(:capture, _key), do: :error
 
     defp option_value(args, key) do

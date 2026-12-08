@@ -1,10 +1,12 @@
 .ez
+/.config/styles/config/grammars
 /.elixir_ls/
 /.fetch/
 /_build/
 /cover/
 /deps/
 /doc/
+/priv/plts/
 /tmp/
 enviable-*.tar
 erl_crash.dump

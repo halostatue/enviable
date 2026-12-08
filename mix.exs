@@ -1,13 +1,12 @@
 defmodule Enviable.MixProject do
   use Mix.Project
 
-  @app :enviable
   @project_url "https://github.com/halostatue/enviable"
   @version "3.1.0"
 
   def project do
     [
-      app: @app,
+      app: :enviable,
       description: "Useful functions for working with environment variables",
       version: @version,
       source_url: @project_url,
@@ -22,8 +21,11 @@ defmodule Enviable.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       dialyzer: [
         plt_add_apps: [:credo, :mix],
-        plt_local_path: "priv/plts/project.plt",
-        plt_core_path: "priv/plts/core.plt"
+        plt_local_path: "priv/plts/project",
+        plt_core_path: "priv/plts/core"
+      ],
+      hex: [
+        ignore_advisories: hex_ignore_advisories()
       ]
     ]
   end
@@ -36,9 +38,10 @@ defmodule Enviable.MixProject do
     [
       preferred_envs: [
         coveralls: :test,
+        "coveralls.detail": :test,
         "coveralls.github": :test,
         "coveralls.html": :test,
-        "coveralls.detail": :test
+        "coveralls.json": :test
       ]
     ]
   end
@@ -50,7 +53,7 @@ defmodule Enviable.MixProject do
     [
       maintainers: "Austin Ziegler",
       licenses: ["Apache-2.0"],
-      files: ~w(lib .formatter.exs mix.exs *.md usage-rules),
+      files: ~w(lib .formatter.exs mix.exs *.md licences usage-rules),
       links: %{
         "Source" => @project_url,
         "Issues" => @project_url <> "/issues"
@@ -85,16 +88,13 @@ defmodule Enviable.MixProject do
         "CODE_OF_CONDUCT.md": [filename: "CODE_OF_CONDUCT", title: "Code of Conduct"],
         "CHANGELOG.md": [filename: "CHANGELOG", title: "CHANGELOG"],
         "LICENCE.md": [filename: "LICENCE", title: "Licence"],
-        "licences/APACHE-2.0.txt": [
-          filename: "APACHE-2.0",
-          title: "Apache License, version 2.0"
-        ],
+        "licences/APACHE-2.0.txt": [filename: "APACHE-2.0", title: "Apache License, version 2.0"],
         "licences/dco.txt": [filename: "dco", title: "Developer Certificate of Origin"],
-        "usage-rules.md": [filename: "usage-rules.md", title: "Agent Usage Rules"]
+        "usage-rules.md": [filename: "usage-rules", title: "Agent Usage Rules"]
       ],
       source_ref: "v#{@version}",
       source_url: @project_url,
-      canonical: "https://hexdocs.pm/#{@app}",
+      canonical: "https://enviable.hexdocs.pm/",
       nest_modules_by_prefix: [Enviable.Credo],
       default_group_for_doc: fn metadata ->
         if group = metadata[:group], do: "Functions: #{group}"
@@ -106,5 +106,9 @@ defmodule Enviable.MixProject do
     [
       tool: ExCoveralls
     ]
+  end
+
+  defp hex_ignore_advisories do
+    []
   end
 end

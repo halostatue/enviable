@@ -4,7 +4,7 @@ Contribution to Enviable is encouraged: bug reports, discussions, feature
 requests, or code contributions. New features should be proposed and discussed
 in an [issue][issues].
 
-Before contributing patches, please read the [Licence](./LICENCE.md).
+Before contributing patches, please read the [Licence](LICENCE.md).
 
 Enviable is governed under the [Contributor Covenant Code of Conduct][cccoc].
 
@@ -71,7 +71,7 @@ required metadata trailers are:
   shorthand form (`feat!(scope)`) or `BREAKING CHANGE`.
 
 - `Signed-off-by`: this is required for all developers except me, as outlined
-  in the [Licence](./LICENCE.md#developer-certificate-of-origin).
+  in the [Licence](LICENCE.md#developer-certificate-of-origin).
 
 - `Fixes` or `Resolves`: If a change fixes one or more open [issues][issues],
   that issue must be included in the `Fixes` or `Resolves` trailer. Multiple
@@ -88,7 +88,7 @@ required metadata trailers are:
 Austin Ziegler created Enviable.
 
 [cbeams]: https://cbea.ms/git-commit/
-[cccoc]: ./CODE_OF_CONDUCT.md
+[cccoc]: CODE_OF_CONDUCT.md
 [conventional]: https://www.conventionalcommits.org/en/v1.0.0/
 [credo]: https://credo.hexdocs.pm/overview.html
 [dco]: licences/dco.txt

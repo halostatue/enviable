@@ -45,9 +45,11 @@ defmodule Enviable.ConversionCase do
   end
 
   def assert_unsupported_conversion_error(reason, value, type) do
-    assert_raise Enviable.UnsupportedConversionError, unsupported_conversion_error(type, reason), fn ->
-      convert_as(value, type)
-    end
+    assert_raise Enviable.UnsupportedConversionError,
+                 unsupported_conversion_error(type, reason),
+                 fn ->
+                   convert_as(value, type)
+                 end
   end
 
   def convert_as(value, type, options \\ []) do

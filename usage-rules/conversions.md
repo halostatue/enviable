@@ -156,13 +156,14 @@ as_list(v, as: :atom, downcase: true)
 ## Defaults
 
 - Conversion `default:` is the value used when the variable is unset. For an
-  encoded conversion it is the _decoded_ result and must match the target type:
-  `{:base64, :timeout}` with `default: "30s"` yields a 30-second timeout.
-  Types that do not support defaults (`:elixir`, `:erlang`, `:pem`) reject one.
+  encoded conversion it is the _decoded_ result and must match the target
+  type: `{:base64, :timeout}` with `default: "30s"` yields a 30-second
+  timeout. Types that do not support defaults (`:elixir`, `:erlang`, `:pem`)
+  reject one.
 - List defaults accept a plain string (split like a value), a list of strings
   (each converted), or a list already of the target type. Mixed lists are
-  rejected: `{:list, :integer}` accepts `"1,2"`, `["1", "2"]`, or `[1, 2]`, but
-  rejects `["1", 2]`.
+  rejected: `{:list, :integer}` accepts `"1,2"`, `["1", "2"]`, or `[1, 2]`,
+  but rejects `["1", 2]`.
 - The `fetch_env_as*` / `fetch_*` families drop `:default` before conversion —
   a default makes no sense when absence raises or returns `:error`.
 
@@ -177,9 +178,10 @@ target remain supported.
 ## Errors
 
 - `Enviable.OptionError` — an invalid, unknown, or misplaced option. The
-  message names the variable, the type, and the problem, and never includes the
-  option value.
+  message names the variable, the type, and the problem, and never includes
+  the option value.
 - `Enviable.ConversionError` — the value could not be converted. Names the
-  variable (and list element or default, where applicable) but never the value.
+  variable (and list element or default, where applicable) but never the
+  value.
 - `Enviable.UnsupportedConversionError` — the conversion type itself is not
   supported.

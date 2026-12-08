@@ -18,13 +18,16 @@ defmodule Enviable.Conversion.Schema.TypeDoc do
   @spec describe(term(), :markdown | :plain) :: String.t()
   def describe(:any, _format), do: "any term"
 
-  def describe(type, format) when is_map_key(@names, type), do: pick(Map.fetch!(@names, type), format)
+  def describe(type, format) when is_map_key(@names, type),
+    do: pick(Map.fetch!(@names, type), format)
 
-  def describe({:in, %Range{} = range}, format), do: "an integer in " <> code(inspect(range), format)
+  def describe({:in, %Range{} = range}, format),
+    do: "an integer in " <> code(inspect(range), format)
 
   def describe({:in, [value]}, format), do: code(inspect(value), format)
 
-  def describe({:in, values}, format), do: "one of " <> Enum.map_join(values, ", ", &code(inspect(&1), format))
+  def describe({:in, values}, format),
+    do: "one of " <> Enum.map_join(values, ", ", &code(inspect(&1), format))
 
   def describe({:or, types}, format) do
     case Enum.map(types, &describe(&1, format)) do
@@ -42,13 +45,16 @@ defmodule Enviable.Conversion.Schema.TypeDoc do
   def describe({:tuple, [:atom, :atom, {:list, :any}]}, format),
     do: "a " <> code("{module, function, args}", format) <> " tuple"
 
-  def describe({:tuple, types}, format), do: "a tuple of " <> Enum.map_join(types, ", ", &describe(&1, format))
+  def describe({:tuple, types}, format),
+    do: "a tuple of " <> Enum.map_join(types, ", ", &describe(&1, format))
 
   def describe({:struct, module}, :markdown), do: "`t:#{inspect(module)}.t/0`"
   def describe({:struct, module}, :plain), do: inspect(module)
 
   def describe({:keyword_list, schema}, format),
-    do: "a keyword list of " <> Enum.map_join(Keyword.keys(schema), ", ", &code(inspect(&1), format))
+    do:
+      "a keyword list of " <>
+        Enum.map_join(Keyword.keys(schema), ", ", &code(inspect(&1), format))
 
   def describe({:custom, _m, :__compiled_pattern__, []}, format),
     do: "a compiled pattern from " <> code(":binary.compile_pattern/1", format)
