@@ -26,7 +26,19 @@ defmodule Enviable.Conversion.Schema do
 
   has_decimal? = Code.ensure_loaded?(Decimal)
 
-  @log_levels [:emergency, :alert, :critical, :error, :warning, :warn, :notice, :info, :debug, :all, :none]
+  @log_levels [
+    :emergency,
+    :alert,
+    :critical,
+    :error,
+    :warning,
+    :warn,
+    :notice,
+    :info,
+    :debug,
+    :all,
+    :none
+  ]
 
   decimal_primitive = if has_decimal?, do: [:decimal], else: []
 
@@ -81,8 +93,12 @@ defmodule Enviable.Conversion.Schema do
       be one of the permitted values.
       """
     ],
-    downcase: [{:doc, casefold_doc.("downcase") <> " Mutually exclusive with `:upcase`."} | casefold],
-    upcase: [{:doc, casefold_doc.("upcase") <> " Mutually exclusive with `:downcase`."} | casefold]
+    downcase: [
+      {:doc, casefold_doc.("downcase") <> " Mutually exclusive with `:upcase`."} | casefold
+    ],
+    upcase: [
+      {:doc, casefold_doc.("upcase") <> " Mutually exclusive with `:downcase`."} | casefold
+    ]
   ]
 
   module_schema = [
@@ -325,7 +341,11 @@ defmodule Enviable.Conversion.Schema do
              :non_neg_integer,
              {:struct, Duration},
              :string,
-             {:keyword_list, Enum.map(~w[week day hour minute second millisecond]a, &{&1, [type: :non_neg_integer]})}
+             {:keyword_list,
+              Enum.map(
+                ~w[week day hour minute second millisecond]a,
+                &{&1, [type: :non_neg_integer]}
+              )}
            ]},
         type_doc: "`t:Enviable.Conversion.timeout_default/0`",
         type_plain: "timeout, Duration, string, or keyword list of time units",
@@ -530,11 +550,16 @@ defmodule Enviable.Conversion.Schema do
               end)
 
   @documented Map.new(documented, fn {type, entries} ->
-                {type, Enum.map(entries, fn {key, spec} -> {key, Keyword.delete(spec, :type_plain)} end)}
+                {type,
+                 Enum.map(entries, fn {key, spec} -> {key, Keyword.delete(spec, :type_plain)} end)}
               end)
 
-  @as_list Enum.map(finish.(as: as_spec.(:list)), fn {k, spec} -> {k, Keyword.delete(spec, :type_plain)} end)
-  @as_encoded Enum.map(finish.(as: as_spec.(:encoded)), fn {k, spec} -> {k, Keyword.delete(spec, :type_plain)} end)
+  @as_list Enum.map(finish.(as: as_spec.(:list)), fn {k, spec} ->
+             {k, Keyword.delete(spec, :type_plain)}
+           end)
+  @as_encoded Enum.map(finish.(as: as_spec.(:encoded)), fn {k, spec} ->
+                {k, Keyword.delete(spec, :type_plain)}
+              end)
   @encoded_default Map.new(@encodings -- [:list], fn encoding ->
                      [{:default, spec}] = finish.(default: encoded_default.(encoding))
                      {encoding, [default: Keyword.delete(spec, :type_plain)]}
@@ -609,7 +634,12 @@ defmodule Enviable.Conversion.Schema do
 
         as ->
           as_spec = {:as, quote(do: Enviable.Conversion.primitive())}
-          encoded_default = if as == :encoded and :default not in except, do: [{:default, quote(do: term())}], else: []
+
+          encoded_default =
+            if as == :encoded and :default not in except,
+              do: [{:default, quote(do: term())}],
+              else: []
+
           [as_spec | encoded_default] ++ specs ++ [quote(do: {atom(), term()})]
       end
 

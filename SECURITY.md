@@ -15,12 +15,11 @@ Enviable supports the three most recent versions of Elixir and supported
 
 As of July 2026, the support list is:
 
-| Elixir | Erlang         | Deprecation   |
-| ------ | -------------- | ------------- |
-| 1.17   | 25, 26, 27     | November 2026 |
-| 1.18   | 25, 26, 27, 28 |               |
-| 1.19   | 26, 27, 28     |               |
-| 1.20   | 27, 28, 29     |               |
+| Elixir | Erlang         | Deprecation |
+| ------ | -------------- | ----------- |
+| 1.18   | 25, 26, 27, 28 |             |
+| 1.19   | 26, 27, 28     |             |
+| 1.20   | 27, 28, 29     |             |
 
 The oldest supported version of Elixir will not be deprecated until six months
 after the release of a new version of Elixir.

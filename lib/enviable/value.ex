@@ -119,6 +119,8 @@ defmodule Enviable.Value do
 
   defimpl String.Chars do
     def to_string(%@for{value: value}) when is_function(value, 0), do: Kernel.to_string(value.())
-    def to_string(%@for{value: value}) when is_nil(value) or is_binary(value), do: Kernel.to_string(value)
+
+    def to_string(%@for{value: value}) when is_nil(value) or is_binary(value),
+      do: Kernel.to_string(value)
   end
 end

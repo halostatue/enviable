@@ -3,7 +3,7 @@ defmodule Enviable.Codex do
   Enviable.Codex is a collection of functions to improve Elixir project configuration via
   environment variables as proposed under the [12-factor][12f] application model. It works
   well with configuration environment loaders like [Dotenvy][Dotenvy] or [Nvir][nvir] and
-  provides robust value conversion like [jetenv][jetenv].
+  provides robust value conversion like [Jetenv][jetenv].
 
   `Enviable` and Enviable.Codex are alternative interfaces for the same purpose. They are
   not interoperable. Use one or the other, not both in the same module.
@@ -267,7 +267,8 @@ defmodule Enviable.Codex do
         ) :: nil | atom()
   def as_atom(value, opts \\ [])
 
-  def as_atom(value, default) when is_atom(default) or is_binary(default), do: as(value, :atom, default: default)
+  def as_atom(value, default) when is_atom(default) or is_binary(default),
+    do: as(value, :atom, default: default)
 
   def as_atom(value, opts), do: as(value, :atom, opts)
 
@@ -399,7 +400,10 @@ defmodule Enviable.Codex do
           boolean() | [unquote(Schema.option_typespec(:boolean))]
         ) :: boolean() | term()
   def as_boolean(value, opts \\ [])
-  def as_boolean(value, default) when is_boolean(default), do: as(value, :boolean, default: default)
+
+  def as_boolean(value, default) when is_boolean(default),
+    do: as(value, :boolean, default: default)
+
   def as_boolean(value, opts), do: as(value, :boolean, opts)
 
   @doc """
@@ -486,7 +490,8 @@ defmodule Enviable.Codex do
   """
   @doc since: "3.0.0"
   @doc group: "Conversion"
-  @spec as_string(Value.t(), String.t() | [unquote(Schema.option_typespec(:string))]) :: nil | String.t()
+  @spec as_string(Value.t(), String.t() | [unquote(Schema.option_typespec(:string))]) ::
+          nil | String.t()
   def as_string(value, opts \\ [])
   def as_string(value, default) when is_binary(default), do: as(value, :string, default: default)
   def as_string(value, opts), do: as(value, :string, opts)
@@ -606,8 +611,9 @@ defmodule Enviable.Codex do
         ) :: float() | nil
   def as_float(value, opts \\ [])
 
-  def as_float(value, default) when is_binary(default) or is_float(default) or is_integer(default),
-    do: as(value, :float, default: default)
+  def as_float(value, default)
+      when is_binary(default) or is_float(default) or is_integer(default),
+      do: as(value, :float, default: default)
 
   def as_float(value, opts), do: as(value, :float, opts)
 
@@ -698,7 +704,10 @@ defmodule Enviable.Codex do
           module() | String.t() | [unquote(Schema.option_typespec(:module))]
         ) :: nil | module()
   def as_module(value, opts \\ [])
-  def as_module(value, default) when is_binary(default) or is_atom(default), do: as(value, :module, default: default)
+
+  def as_module(value, default) when is_binary(default) or is_atom(default),
+    do: as(value, :module, default: default)
+
   def as_module(value, opts), do: as(value, :module, opts)
 
   @doc """
@@ -1203,13 +1212,17 @@ defmodule Enviable.Codex do
     @doc group: "Conversion"
     @spec as_decimal(
             Value.t(),
-            Decimal.t() | float() | integer() | String.t() | [unquote(Schema.option_typespec(:decimal))]
+            Decimal.t()
+            | float()
+            | integer()
+            | String.t()
+            | [unquote(Schema.option_typespec(:decimal))]
           ) :: Decimal.t() | nil
     def as_decimal(value, opts \\ [])
 
     def as_decimal(value, default)
-        when is_binary(default) or is_float(default) or is_integer(default) or is_struct(default, Decimal),
-        do: as(value, :decimal, default: default)
+        when is_binary(default) or is_float(default) or is_integer(default) or
+               is_struct(default, Decimal), do: as(value, :decimal, default: default)
 
     def as_decimal(value, opts), do: as(value, :decimal, opts)
   end
@@ -1286,7 +1299,10 @@ defmodule Enviable.Codex do
           timeout()
           | String.t()
           | Duration.t()
-          | [unquote(Schema.option_typespec(:timeout)) | {Conversion.timeout_unit(), non_neg_integer()}]
+          | [
+              unquote(Schema.option_typespec(:timeout))
+              | {Conversion.timeout_unit(), non_neg_integer()}
+            ]
         ) :: timeout()
   def as_timeout(value, opts \\ [])
 
@@ -1942,7 +1958,8 @@ defmodule Enviable.Codex do
   """
   @doc since: "3.0.0"
   @doc group: "EnvMap"
-  @spec fetch_env_map!(Value.env_map(), String.t() | Value.t(), [{:or_raise, String.t()}]) :: Value.t()
+  @spec fetch_env_map!(Value.env_map(), String.t() | Value.t(), [{:or_raise, String.t()}]) ::
+          Value.t()
   def fetch_env_map!(map, name, opts \\ [])
   def fetch_env_map!(map, %Value{name: name}, opts), do: fetch_env_map!(map, name, opts)
 
@@ -1995,7 +2012,8 @@ defmodule Enviable.Codex do
   """
   @doc since: "3.0.0"
   @doc group: "EnvMap"
-  @spec get_env_map(Value.env_map(), String.t() | Value.t(), nil | String.t() | Value.t()) :: Value.t()
+  @spec get_env_map(Value.env_map(), String.t() | Value.t(), nil | String.t() | Value.t()) ::
+          Value.t()
   def get_env_map(map, name_or_value, default \\ nil)
 
   def get_env_map(map, name_or_value, %Value{} = default) do

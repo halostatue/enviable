@@ -55,9 +55,10 @@ There is no safe variant — only use these on fully trusted input.
 ## What the checks see
 
 Both checks resolve calls through `import` (honouring `only:` / `except:`),
-`alias` (including `alias Enviable.Codex, as: C` and `alias Enviable.{Codex}`),
-and the `Elixir.` prefix, and they follow lexical scope: a function head like
-`def as_atom(value)` is not treated as a call, and an `import`/`alias` does not
-leak outside its module, function, or clause. Piped calls
-(`get_env("X") |> as_atom()`) and captures (`&as_atom/1`) are covered. An alias
-of some other module named `Enviable` or `Codex` is not mistaken for Enviable.
+`alias` (including `alias Enviable.Codex, as: C` and
+`alias Enviable.{Codex}`), and the `Elixir.` prefix, and they follow lexical
+scope: a function head like `def as_atom(value)` is not treated as a call, and
+an `import`/`alias` does not leak outside its module, function, or clause.
+Piped calls (`get_env("X") |> as_atom()`) and captures (`&as_atom/1`) are
+covered. An alias of some other module named `Enviable` or `Codex` is not
+mistaken for Enviable.

@@ -143,7 +143,6 @@ if Code.ensure_loaded?(Credo.Check) do
     defp check_wrapper(args, name) do
       Enum.find_value(args, fn
         opts when is_list(opts) ->
-          # Arguments are ASTs, so lists may contain anything (`[as]` holds a variable).
           Enum.find_value(opts, fn
             {:as, type} when type in @unsafe_types -> {"#{name}(..., as: :#{type})", name}
             _ -> nil

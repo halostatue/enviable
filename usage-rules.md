@@ -16,8 +16,8 @@ Enviable offers two interfaces:
   fetch_env!("PORT") |> as_integer()
   ```
 
-- **`Enviable`** (classic) combines retrieval and conversion in one call. It is
-  fully supported and simpler for the common case of reading the system
+- **`Enviable`** (classic) combines retrieval and conversion in one call. It
+  is fully supported and simpler for the common case of reading the system
   environment.
 
   ```elixir
@@ -29,13 +29,14 @@ Pick one interface per module. Both export the same reader names
 (`fetch_env`, `get_env`, …) with different return types, so importing both
 collides by design.
 
-## Which interface?
+## Which Interface?
 
 Use **`Enviable.Codex`** when any of these are true:
 
 - you read from an environment map returned by Dotenvy or Envious, or from
-  `System.get_env/0`, without pushing it into the system env table;
-- you read a secret that should be erased after one read (`fetch_env_once!/1`);
+  `System.get_env/0`, without pushing it into the system environment table;
+- you read a secret that should be erased after one read
+  (`fetch_env_once!/1`);
 - you want retrieved values wrapped in closures to resist accidental leaks
   (`:paranoid`);
 - you are writing a new project and have no reason to prefer the classic
@@ -49,7 +50,7 @@ Use **`Enviable`** when:
 Both interfaces share the same conversion catalog (types, options, chained
 `:as`).
 
-## Sub-rules
+## Sub-Rules
 
 This document is the entry point. Depth lives in topic files:
 
@@ -60,8 +61,8 @@ This document is the entry point. Depth lives in topic files:
   `fetch_env_as_*` / `get_env_as_*` families and their variants.
 - **`enviable:conversions`** — the conversion catalog shared by both
   interfaces: every conversion type, its options, and chained `:as`.
-- **`enviable:credo`** — the optional Credo checks for unsafe atom creation and
-  code evaluation.
+- **`enviable:credo`** — the optional Credo checks for unsafe atom creation
+  and code evaluation.
 
 Reference them in `mix.exs`:
 
@@ -79,8 +80,8 @@ usage_rules: [:enviable, "enviable:codex", "enviable:conversions"]
    or `fetch_env!("PORT") |> as_integer()` (Codex) over manual parsing.
 3. **Choose the right presence variant** — `*!` raises on an unset variable,
    non-bang `fetch_*` returns `{:ok, value} | :error`, `get_*` returns a value
-   or default. Pass `or_raise: "message"` to raise a custom message on an unset
-   variable: on `*!` functions it replaces the default `System.EnvError`
+   or default. Pass `or_raise: "message"` to raise a custom message on an
+   unset variable: on `*!` functions it replaces the default `System.EnvError`
    message; on conversions (`as_*` / `get_env_as_*`) it raises instead of
    returning `nil` or a `:default` (the two cannot both be provided).
 4. **Guard atom and module conversions** — use `safe_*` with `:allowed` for
@@ -125,8 +126,8 @@ config :my_app,
 
 ### Dotenvy
 
-With Codex, read from the returned map directly; a `side_effect` that writes to
-the system environment is **discouraged**.
+With Codex, read from the returned map directly; a `side_effect` that writes
+to the system environment is **discouraged**.
 
 ```elixir
 # Codex
@@ -243,19 +244,19 @@ config :enviable, :paranoid, true               # wrap all Codex values in closu
 2. **Atom and module creation.** `*_as_atom` / `*_as_module` (and `as_atom` /
    `as_module`) create new atoms, which are never garbage collected. Use the
    `safe_*` form with `:allowed` for untrusted input. See `enviable:credo`.
-3. **Strict options.** Invalid or misplaced options raise `Enviable.OptionError`
-   (not `ArgumentError`); unsupported conversions raise
+3. **Strict options.** Invalid or misplaced options raise
+   `Enviable.OptionError` (not `ArgumentError`); unsupported conversions raise
    `Enviable.UnsupportedConversionError`. Error messages never include the
    offending value.
-4. **`put_env/2` with `nil`.** Deletes the variable rather than raising (unlike
-   `System.put_env/2`).
+4. **`put_env/2` with `nil`.** Deletes the variable rather than raising
+   (unlike `System.put_env/2`).
 5. **Dotenvy side effects (classic only).** The classic interface needs
    `side_effect: &put_env/1`; Codex reads the returned map directly.
-6. **Boolean defaults.** `get_env_as_boolean/2` / `as_boolean/2` return `false`
-   when unset; only `"1"` and `"true"` (case-insensitive) are true by default.
-   Pass `then:`/`else:` (both required) to map the computed boolean to arbitrary
-   terms, e.g. `as_boolean(then: [:inet6], else: [])`; the return is then a
-   `term` rather than a strict `boolean()`.
+6. **Boolean defaults.** `get_env_as_boolean/2` / `as_boolean/2` return
+   `false` when unset; only `"1"` and `"true"` (case-insensitive) are true by
+   default. Pass `then:`/`else:` (both required) to map the computed boolean
+   to arbitrary terms, e.g. `as_boolean(then: [:inet6], else: [])`; the return
+   is then a `term` rather than a strict `boolean()`.
 7. **Decimal dependency.** `*_as_decimal` / `as_decimal` require the `decimal`
    package.
 

@@ -32,7 +32,19 @@ defmodule Enviable.Conversion.Config do
 
   @default_engine Application.compile_env(:enviable, :json_engine, default_engine)
 
-  @log_levels [:emergency, :alert, :critical, :error, :warning, :warn, :notice, :info, :debug, :all, :none]
+  @log_levels [
+    :emergency,
+    :alert,
+    :critical,
+    :error,
+    :warning,
+    :warn,
+    :notice,
+    :info,
+    :debug,
+    :all,
+    :none
+  ]
   @log_levels_map Map.new(@log_levels, &{Atom.to_string(&1), &1})
 
   @typedoc "An error: the failing option key (or keys), and a reason without option values."
@@ -117,7 +129,8 @@ defmodule Enviable.Conversion.Config do
 
   defp prepare(:integer, opts), do: with_default(:integer, opts, %{base: opts.base}, nil)
 
-  defp prepare(:json, opts), do: with_default(:json, opts, %{engine: Map.get(opts, :engine, @default_engine)}, nil)
+  defp prepare(:json, opts),
+    do: with_default(:json, opts, %{engine: Map.get(opts, :engine, @default_engine)}, nil)
 
   defp prepare(:pem, opts), do: {:ok, %{filter: opts.filter}}
 
@@ -158,18 +171,21 @@ defmodule Enviable.Conversion.Config do
     end
   end
 
-  defp default(type, value, %{allowed: allowed}) when is_map(allowed) and type in [:atom, :safe_atom] do
+  defp default(type, value, %{allowed: allowed})
+       when is_map(allowed) and type in [:atom, :safe_atom] do
     lookup = if is_atom(value), do: Atom.to_string(value), else: value
     allowed_default(allowed, lookup)
   end
 
-  defp default(type, value, %{allowed: allowed}) when is_map(allowed) and type in [:module, :safe_module] do
+  defp default(type, value, %{allowed: allowed})
+       when is_map(allowed) and type in [:module, :safe_module] do
     lookup = if is_atom(value), do: inspect(value), else: value
     allowed_default(allowed, lookup)
   end
 
-  defp default(type, value, _config) when type in [:atom, :safe_atom, :module, :safe_module] and is_atom(value),
-    do: {:ok, value}
+  defp default(type, value, _config)
+       when type in [:atom, :safe_atom, :module, :safe_module] and is_atom(value),
+       do: {:ok, value}
 
   # sobelow_skip ["DOS.StringToAtom"]
   defp default(:atom, value, _config) do
@@ -195,11 +211,14 @@ defmodule Enviable.Conversion.Config do
     ArgumentError -> {:error, :default, "`:default` is not an existing module"}
   end
 
-  defp default(:charlist, value, _config) when is_binary(value), do: {:ok, String.to_charlist(value)}
+  defp default(:charlist, value, _config) when is_binary(value),
+    do: {:ok, String.to_charlist(value)}
 
   defp default(:decimal, value, _config) when is_struct(value), do: {:ok, value}
   defp default(:decimal, value, _config) when is_integer(value), do: {:ok, Decimal.new(value)}
-  defp default(:decimal, value, _config) when is_float(value), do: {:ok, Decimal.from_float(value)}
+
+  defp default(:decimal, value, _config) when is_float(value),
+    do: {:ok, Decimal.from_float(value)}
 
   defp default(:decimal, value, _config) do
     case Decimal.parse(value) do

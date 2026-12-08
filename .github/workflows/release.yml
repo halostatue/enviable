@@ -3,7 +3,7 @@ name: Release
 on:
   push:
     tags:
-      - 'v*'
+      - 'v*.*.*'
 
 permissions: {}
 
@@ -20,8 +20,8 @@ jobs:
     environment: release
 
     permissions:
-      id-token: write # Required for workload identities
       contents: read
+      id-token: write # Required for workload identities
 
     steps:
       - name: Harden Runner

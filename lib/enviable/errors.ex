@@ -11,8 +11,12 @@ defmodule Enviable.Errors do
   - `source: :default`: `environment variable "PORT" default`, `... "PORT" default[1]`
   """
   @spec label(String.t(), atom(), nil | non_neg_integer()) :: String.t()
-  def label(name, :default, index), do: "environment variable #{inspect(name)} default#{format_index(index)}"
-  def label(name, :map, index), do: "environment map variable #{inspect(name <> format_index(index))}"
+  def label(name, :default, index),
+    do: "environment variable #{inspect(name)} default#{format_index(index)}"
+
+  def label(name, :map, index),
+    do: "environment map variable #{inspect(name <> format_index(index))}"
+
   def label(name, _env, index), do: "environment variable #{inspect(name <> format_index(index))}"
 
   @doc "Formats a conversion type for messages."

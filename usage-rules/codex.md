@@ -16,7 +16,8 @@ retrieval, the `Value` struct, and secure values.
 ## Enviable.Value
 
 Codex readers return `t:Enviable.Value.t/0`, not `nil` or `t:String.t/0`. The
-struct carries the variable's name and provenance and implements `String.Chars`.
+struct carries the variable's name and provenance and implements
+`String.Chars`.
 
 ```elixir
 port = fetch_env!("PORT")
@@ -25,20 +26,21 @@ to_string(port)   # => "5432"
 as_integer(port)  # => 5432
 ```
 
-- **`String.Chars`** — usable in interpolation; `to_string/1` on an unset value
-  returns `""`. For conversion to a string outside interpolation, prefer
+- **`String.Chars`** — usable in interpolation; `to_string/1` on an unset
+  value returns `""`. For conversion to a string outside interpolation, prefer
   `as_string/1`.
-- **`Inspect`** — hides the value, so a `Value` can be logged without leaking a
-  secret.
+- **`Inspect`** — hides the value, so a `Value` can be logged without leaking
+  a secret.
 - **`set?/1` / `unset?/1`** — test whether the inner value is present.
 - **`env_set?/1` / `env_unset?/1`** — test whether a variable is set in the
   environment by name (or a `Value`'s name), read non-destructively with no
-  default applied: `env_set?("PHX_SERVER")`. Unlike `set?/1` on a `Value`, these
-  query the live environment, so `env_set?(%Value{name: "X", value: nil})` reads
-  `X` from the table rather than reporting on the struct.
+  default applied: `env_set?("PHX_SERVER")`. Unlike `set?/1` on a `Value`,
+  these query the live environment, so
+  `env_set?(%Value{name: "X", value: nil})` reads `X` from the table rather
+  than reporting on the struct.
 
-A `Value` may be passed anywhere Codex takes a variable name or value, including
-`get_env/1,2`, `put_env/1,2`, and `put_env_new/1,2`.
+A `Value` may be passed anywhere Codex takes a variable name or value,
+including `get_env/1,2`, `put_env/1,2`, and `put_env_new/1,2`.
 
 ## Reader families
 
@@ -57,8 +59,8 @@ fetch_env!("SECRET_KEY", or_raise: "SECRET_KEY must be set")
 ### Environment maps
 
 Reads from an `t:Enviable.Value.env_map/0` (e.g. the result of
-`Dotenvy.source/1,2` or `System.get_env/0`) without touching the system env
-table. The map is the first argument.
+`Dotenvy.source/1,2` or `System.get_env/0`) without touching the system
+environment table. The map is the first argument.
 
 ```elixir
 {:ok, values} = Dotenvy.source([".env", get_env()])
@@ -78,8 +80,8 @@ fetch_env_map!(values, "SECRET_KEY", or_raise: "SECRET_KEY must be set")
 ### Once-only (read-and-erase)
 
 Reads from the system environment and then erases the variable, so a secret is
-not carried to child processes or re-read elsewhere. Erasure happens during the
-read, before any conversion runs.
+not carried to child processes or re-read elsewhere. Erasure happens during
+the read, before any conversion runs.
 
 ```elixir
 fetch_env_once!("SECRET_KEY") |> as_string()
@@ -91,15 +93,15 @@ get_env_once("SECRET_KEY")     # Value
 A conversion step (`as_*`) also accepts `or_raise:` to raise on an unset value
 instead of returning `nil` or a default (see `enviable:conversions`).
 
-There is no map variant — a map is not the system env table, so there is
-nothing to erase.
+There is no map variant — a map is not the system environment table, so there
+is nothing to erase.
 
 ## Secure values
 
 A **secure** `Value` wraps its inner value in a closure, so the value does not
-appear under `inspect(value, structs: false)`, Erlang's `~p` in crash dumps, or
-other formatting that bypasses the `Inspect` protocol. (The default `inspect/2`
-already hides it.)
+appear under `inspect(value, structs: false)`, Erlang's `~p` in crash dumps,
+or other formatting that bypasses the `Inspect` protocol. (The default
+`inspect/2` already hides it.)
 
 - Values from the **once** family are **always** secure.
 - `Enviable.Value.secure/1` secures a single value;
@@ -124,10 +126,11 @@ config :enviable, :paranoid, true
 
 Secure values still reveal their contents through `to_string/1`, string
 interpolation, and `as_string/1` — those are deliberate reads. Securing guards
-against _accidental_ exposure (logging a struct, a crash dump), not against code
-that explicitly asks for the value. The operating system may also still expose
-the original environment variable (for example via `/proc/<pid>/environ`), and
-any code that read it before the once-erase keeps its own copy.
+against _accidental_ exposure (logging a struct, a crash dump), not against
+code that explicitly asks for the value. The operating system may also still
+expose the original environment variable (for example via
+`/proc/<pid>/environ`), and any code that read it before the once-erase keeps
+its own copy.
 
 ## Setting and deleting
 

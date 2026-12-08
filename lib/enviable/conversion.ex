@@ -138,7 +138,19 @@ defmodule Enviable.Conversion do
   @typedoc since: "1.3.0"
   @type log_level :: Logger.level() | :all | :none
 
-  @log_levels [:emergency, :alert, :critical, :error, :warning, :warn, :notice, :info, :debug, :all, :none]
+  @log_levels [
+    :emergency,
+    :alert,
+    :critical,
+    :error,
+    :warning,
+    :warn,
+    :notice,
+    :info,
+    :debug,
+    :all,
+    :none
+  ]
   @log_levels_map Map.new(@log_levels, &{Atom.to_string(&1), &1})
 
   module_options = """
@@ -474,17 +486,19 @@ defmodule Enviable.Conversion do
   defp normalize_type!(type) when type in @encodings, do: {type, :string}
 
   if :decimal not in Schema.primitives() do
-    defp normalize_type!(:decimal), do: unsupported!(:decimal, "requires the optional `:decimal` dependency")
+    defp normalize_type!(:decimal),
+      do: unsupported!(:decimal, "requires the optional `:decimal` dependency")
 
     defp normalize_type!({encoding, :decimal}) when encoding in @encodings,
       do: unsupported!({encoding, :decimal}, "requires the optional `:decimal` dependency")
   end
 
   defp normalize_type!({:list, inner_type}) when inner_type in @unlisted,
-    do: unsupported!({:list, inner_type}, "`#{inspect(inner_type)}` values cannot be list elements")
+    do:
+      unsupported!({:list, inner_type}, "`#{inspect(inner_type)}` values cannot be list elements")
 
-  defp normalize_type!({encoding, inner_type} = type) when encoding in @encodings and inner_type in @primitives,
-    do: type
+  defp normalize_type!({encoding, inner_type} = type)
+       when encoding in @encodings and inner_type in @primitives, do: type
 
   defp normalize_type!({encoding, inner_type} = type)
        when encoding in @encodings and (inner_type in @encodings or is_tuple(inner_type)),
@@ -503,14 +517,16 @@ defmodule Enviable.Conversion do
   end
 
   defp convert_encoded(value, requested, encoding, inner_type, options) do
-    {_default, outer_config, inner_config} = parse_compound_opts(value, requested, encoding, inner_type, options)
+    {_default, outer_config, inner_config} =
+      parse_compound_opts(value, requested, encoding, inner_type, options)
 
     decoded = convert_value(outer_config, value, encoding)
     convert_value(inner_config, %{value | value: decoded}, inner_type)
   end
 
   defp convert_list(value, requested, inner_type, options) do
-    {default, outer_config, inner_config} = parse_compound_opts(value, requested, :list, inner_type, options)
+    {default, outer_config, inner_config} =
+      parse_compound_opts(value, requested, :list, inner_type, options)
 
     default = list_default(value, requested, inner_type, inner_config, default)
 
@@ -522,7 +538,12 @@ defmodule Enviable.Conversion do
         list
 
       {%Value{value: nil}, {:string, string}} ->
-        split_list(%{value | value: string, source: :default}, inner_type, outer_config, inner_config)
+        split_list(
+          %{value | value: string, source: :default},
+          inner_type,
+          outer_config,
+          inner_config
+        )
 
       {%Value{value: nil}, {:strings, list}} ->
         convert_elements(%{value | source: :default}, list, inner_type, inner_config)
@@ -558,7 +579,12 @@ defmodule Enviable.Conversion do
   defp put_default_opt(opts, {:some, value}), do: [{:default, value} | opts]
 
   defp check_or_raise!(value, requested, {:some, _}, {:some, _}) do
-    option_error!(value, requested, [:default, :or_raise], "`:default` and `:or_raise` cannot both be provided")
+    option_error!(
+      value,
+      requested,
+      [:default, :or_raise],
+      "`:default` and `:or_raise` cannot both be provided"
+    )
   end
 
   defp check_or_raise!(%Value{value: nil}, _requested, _default, {:some, message}) do
@@ -579,8 +605,8 @@ defmodule Enviable.Conversion do
   # - any other list is prepared element by element as defaults for the element type
   defp list_default(_value, _requested, _inner, _inner_config, :none), do: :none
 
-  defp list_default(_value, _requested, _inner, _inner_config, {:some, default}) when is_binary(default),
-    do: {:string, default}
+  defp list_default(_value, _requested, _inner, _inner_config, {:some, default})
+       when is_binary(default), do: {:string, default}
 
   defp list_default(value, requested, inner_type, inner_config, {:some, default}) do
     cond do
@@ -588,7 +614,12 @@ defmodule Enviable.Conversion do
         {:strings, default}
 
       Enum.any?(default, &is_binary/1) ->
-        option_error!(value, requested, :default, "a list `:default` must contain only strings or no strings")
+        option_error!(
+          value,
+          requested,
+          :default,
+          "a list `:default` must contain only strings or no strings"
+        )
 
       true ->
         prepared =
@@ -629,9 +660,9 @@ defmodule Enviable.Conversion do
     end)
   end
 
-  # Routes options to the outer (encoding) and inner_type (primitive) layers. `:default` and
-  # `:or_raise` are popped before this and handled at the encoded/list level, so the
-  # remaining layers' keys are disjoint; anything else is unknown.
+  # Routes options to the `outer` (encoding) and `inner_type` (primitive) layers.
+  # `:default` and `:or_raise` are popped before this and handled at the encoded/list
+  # level, so the remaining layers' keys are disjoint; anything else is unknown.
   defp split!(value, requested, outer, inner_type, options) do
     outer_keys = Schema.keys(outer) -- [:or_raise]
     inner_keys = Schema.keys(inner_type) -- [:default, :or_raise]
@@ -648,7 +679,13 @@ defmodule Enviable.Conversion do
         |> Enum.uniq()
 
       supported = Enum.uniq(outer_keys ++ inner_keys ++ [:or_raise])
-      option_error!(value, requested, unknown_keys, Schema.unknown_reason(unknown_keys, supported))
+
+      option_error!(
+        value,
+        requested,
+        unknown_keys,
+        Schema.unknown_reason(unknown_keys, supported)
+      )
     end
   end
 
@@ -684,7 +721,11 @@ defmodule Enviable.Conversion do
         apply_boolean_map(result, type, config)
 
       :error ->
-        raise Enviable.ConversionError, env: value.name, type: type, source: value.source, index: value.index
+        raise Enviable.ConversionError,
+          env: value.name,
+          type: type,
+          source: value.source,
+          index: value.index
     end
   end
 
@@ -697,7 +738,8 @@ defmodule Enviable.Conversion do
   defp apply_boolean_map(result, _type, _config), do: result
 
   defguardp is_json(value)
-            when is_binary(value) or is_boolean(value) or is_list(value) or is_map(value) or is_nil(value) or
+            when is_binary(value) or is_boolean(value) or is_list(value) or is_map(value) or
+                   is_nil(value) or
                    is_number(value)
 
   @spec convert_to(conversion, nil | binary(), map()) :: {:ok, nil | term()} | :error
@@ -888,7 +930,10 @@ defmodule Enviable.Conversion do
   end
 
   defp public_key_filter([{:PrivateKeyInfo, pk, :not_encrypted} | _]), do: {:PrivateKeyInfo, pk}
-  defp public_key_filter([{:Certificate, ct, :not_encrypted} | rest]), do: [ct | public_key_filter(rest)]
+
+  defp public_key_filter([{:Certificate, ct, :not_encrypted} | rest]),
+    do: [ct | public_key_filter(rest)]
+
   defp public_key_filter([]), do: []
 
   defp casefold(value, nil), do: value

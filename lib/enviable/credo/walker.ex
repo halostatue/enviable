@@ -14,8 +14,8 @@ if Code.ensure_loaded?(Credo.Check) do
     #
     # - `:module`: `Enviable` or `Enviable.Codex`
     # - `:fun`, `:arity`: the function called
-    # - `:args`: the argument ASTs (a piped value is the first argument), or `:capture`
-    #   for `&fun/arity`, where the arguments are unknown
+    # - `:args`: the argument AST list (a piped value is the first argument), or
+    #   `:capture` for `&fun/arity`, where the arguments are unknown
     # - `:meta`: the call metadata
     #
     # A bare call or capture is reported only when the function is imported: `only:` and
@@ -28,13 +28,17 @@ if Code.ensure_loaded?(Credo.Check) do
 
     @doc false
     def calls(source_file, acc, visitor) do
-      {_scope, acc} = walk(Credo.SourceFile.ast(source_file), %{aliases: %{}, imports: %{}}, acc, visitor)
+      {_scope, acc} =
+        walk(Credo.SourceFile.ast(source_file), %{aliases: %{}, imports: %{}}, acc, visitor)
+
       acc
     end
 
     # Blocks pass scope from one expression to the next.
     defp walk({:__block__, _, exprs}, scope, acc, visitor) when is_list(exprs) do
-      Enum.reduce(exprs, {scope, acc}, fn expr, {scope, acc} -> walk(expr, scope, acc, visitor) end)
+      Enum.reduce(exprs, {scope, acc}, fn expr, {scope, acc} ->
+        walk(expr, scope, acc, visitor)
+      end)
     end
 
     defp walk({:alias, _, [target | opts]}, scope, acc, _visitor) do
@@ -52,11 +56,13 @@ if Code.ensure_loaded?(Credo.Check) do
       {scope, walk_scoped(body, scope, acc, visitor)}
     end
 
-    defp walk({definition, _, [_head | body]}, scope, acc, visitor) when definition in @definitions do
+    defp walk({definition, _, [_head | body]}, scope, acc, visitor)
+         when definition in @definitions do
       {scope, walk_scoped(body, scope, acc, visitor)}
     end
 
-    defp walk({skipped, _, args}, scope, acc, _visitor) when skipped in @skipped and is_list(args) do
+    defp walk({skipped, _, args}, scope, acc, _visitor)
+         when skipped in @skipped and is_list(args) do
       {scope, acc}
     end
 
@@ -107,7 +113,8 @@ if Code.ensure_loaded?(Credo.Check) do
       Enum.reduce(asts, acc, &walk_scoped(&1, scope, &2, visitor))
     end
 
-    defp visit({:., _, [{:__aliases__, _, segments}, fun]}, meta, args, scope, acc, visitor) when is_atom(fun) do
+    defp visit({:., _, [{:__aliases__, _, segments}, fun]}, meta, args, scope, acc, visitor)
+         when is_atom(fun) do
       case module_for(scope, segments) do
         nil -> acc
         module -> report(module, fun, args, length(args), meta, acc, visitor)
@@ -124,7 +131,13 @@ if Code.ensure_loaded?(Credo.Check) do
     defp visit(_callee, _meta, _args, _scope, acc, _visitor), do: acc
 
     # &Enviable.Codex.as_atom/1
-    defp visit_capture({{:., _, [{:__aliases__, _, segments}, fun]}, meta, []}, arity, scope, acc, visitor)
+    defp visit_capture(
+           {{:., _, [{:__aliases__, _, segments}, fun]}, meta, []},
+           arity,
+           scope,
+           acc,
+           visitor
+         )
          when is_atom(fun) do
       case module_for(scope, segments) do
         nil -> acc
@@ -133,7 +146,8 @@ if Code.ensure_loaded?(Credo.Check) do
     end
 
     # &as_atom/1
-    defp visit_capture({fun, meta, context}, arity, scope, acc, visitor) when is_atom(fun) and is_atom(context) do
+    defp visit_capture({fun, meta, context}, arity, scope, acc, visitor)
+         when is_atom(fun) and is_atom(context) do
       case imported(scope, fun, arity) do
         nil -> acc
         module -> report(module, fun, :capture, arity, meta, acc, visitor)
@@ -150,7 +164,8 @@ if Code.ensure_loaded?(Credo.Check) do
       end
     end
 
-    defp exported?(module, fun, arity), do: Code.ensure_loaded?(module) and function_exported?(module, fun, arity)
+    defp exported?(module, fun, arity),
+      do: Code.ensure_loaded?(module) and function_exported?(module, fun, arity)
 
     defp imported(scope, fun, arity) do
       Enum.find_value(scope.imports, fn {module, filter} ->
@@ -190,7 +205,8 @@ if Code.ensure_loaded?(Credo.Check) do
 
     defp except_filter(_except), do: :all
 
-    defp function_list?(list), do: Enum.all?(list, &match?({fun, arity} when is_atom(fun) and is_integer(arity), &1))
+    defp function_list?(list),
+      do: Enum.all?(list, &match?({fun, arity} when is_atom(fun) and is_integer(arity), &1))
 
     # Every alias is recorded so that `alias MyApp.Codex` shadows an earlier
     # `alias Enviable.Codex`. An alias that cannot be resolved (`alias __MODULE__.Codex`)
@@ -210,15 +226,20 @@ if Code.ensure_loaded?(Credo.Check) do
     # alias Enviable.{Codex, Value}
     defp track_alias(scope, {{:., _, [{:__aliases__, _, base}, :{}]}, _, children}, _opts) do
       Enum.reduce(children, scope, fn
-        {:__aliases__, _, segments}, scope -> put_alias(scope, List.last(segments), resolve(scope, base ++ segments))
+        {:__aliases__, _, segments}, scope ->
+          put_alias(scope, List.last(segments), resolve(scope, base ++ segments))
+
         # coveralls-ignore-next-line - a multi-alias child is always an __aliases__ node
-        _, scope -> scope
+        _, scope ->
+          scope
       end)
     end
 
     defp track_alias(scope, _target, _opts), do: scope
 
-    defp put_alias(scope, name, path) when is_atom(name), do: put_in(scope, [:aliases, name], path)
+    defp put_alias(scope, name, path) when is_atom(name),
+      do: put_in(scope, [:aliases, name], path)
+
     # coveralls-ignore-next-line - an alias name is always an atom segment
     defp put_alias(scope, _name, _path), do: scope
 

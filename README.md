@@ -12,7 +12,7 @@ Enviable is a small collection of functions to improve Elixir project
 configuration via environment variables as proposed under the [12-factor][12f]
 application model. It works well with configuration environment loaders like
 [Dotenvy][dotenvy], [Nvir][nvir], or [Envious][envious] and provides robust
-value conversion like [jetenv][jetenv].
+value conversion like [Jetenv][jetenv].
 
 Enviable 3 adds an alternative interface, `Enviable.Codex`. It's not
 interoperable with `Enviable`, and only one should be used, not both in the
