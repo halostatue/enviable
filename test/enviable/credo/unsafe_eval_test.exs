@@ -1,4 +1,6 @@
 defmodule Enviable.Credo.UnsafeEvalTest do
+  # rrrene/credo#1330
+  # credo:disable-for-this-file Credo.Check.Refactor.PassAsyncInTestCases
   use Credo.Test.Case
 
   alias Enviable.Credo.UnsafeEval

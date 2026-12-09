@@ -1,5 +1,5 @@
 defmodule Enviable.Credo.WalkerTest do
-  use Credo.Test.Case
+  use Credo.Test.Case, async: true
 
   alias Enviable.Credo.UnsafeAtom
   alias Enviable.Credo.UnsafeEval

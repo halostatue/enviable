@@ -1,5 +1,5 @@
 defmodule Enviable.ConversionTest do
-  use Enviable.ConversionCase
+  use Enviable.ConversionCase, async: true
 
   alias Elixir.Enviable.MakeItUp
   alias Enviable.Conversion
@@ -14,12 +14,6 @@ defmodule Enviable.ConversionTest do
     def decode_json(v, opts), do: Jason.decode(v, opts)
 
     def decode(v, opts \\ []), do: decode_json(v, opts)
-  end
-
-  setup do
-    System.delete_env("PORT")
-    System.delete_env("COLOR")
-    System.delete_env("NAME")
   end
 
   describe "conversion: atom" do

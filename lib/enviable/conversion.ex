@@ -558,7 +558,7 @@ defmodule Enviable.Conversion do
     {or_raise, options} = split_option(options, :or_raise)
 
     check_or_raise!(value, requested, default, or_raise)
-    {outer_opts, inner_opts} = split!(value, requested, encoding, inner_type, options)
+    {outer_opts, inner_opts} = split_options!(value, requested, encoding, inner_type, options)
 
     # List conversions keep the default; encoded conversions push the default to the inner
     # type.
@@ -663,7 +663,7 @@ defmodule Enviable.Conversion do
   # Routes options to the `outer` (encoding) and `inner_type` (primitive) layers.
   # `:default` and `:or_raise` are popped before this and handled at the encoded/list
   # level, so the remaining layers' keys are disjoint; anything else is unknown.
-  defp split!(value, requested, outer, inner_type, options) do
+  defp split_options!(value, requested, outer, inner_type, options) do
     outer_keys = Schema.keys(outer) -- [:or_raise]
     inner_keys = Schema.keys(inner_type) -- [:default, :or_raise]
 
@@ -678,7 +678,7 @@ defmodule Enviable.Conversion do
         |> Keyword.keys()
         |> Enum.uniq()
 
-      supported = Enum.uniq(outer_keys ++ inner_keys ++ [:or_raise])
+      supported = Enum.uniq(List.flatten([outer_keys, inner_keys, [:or_raise]]))
 
       option_error!(
         value,

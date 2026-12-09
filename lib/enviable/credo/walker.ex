@@ -229,8 +229,8 @@ if Code.ensure_loaded?(Credo.Check) do
         {:__aliases__, _, segments}, scope ->
           put_alias(scope, List.last(segments), resolve(scope, base ++ segments))
 
-        # coveralls-ignore-next-line - a multi-alias child is always an __aliases__ node
         _, scope ->
+          # coveralls-ignore-next-line - a multi-alias child is always an __aliases__ node
           scope
       end)
     end

@@ -178,20 +178,20 @@ defmodule Enviable.Conversion.Schema do
         Use `true` for a feature that must be turned off explicitly.
         """
       ],
-      downcase:
-        casefold ++
-          [
-            doc: """
-            #{casefold_doc.("downcase")} The default is `:default`, which may be changed
-            at compile time through application configuration:
+      downcase: [
+        {:doc,
+         """
+         #{casefold_doc.("downcase")} The default is `:default`, which may be changed
+         at compile time through application configuration:
 
-            ```elixir
-            config :enviable, :boolean_downcase, true
-            config :enviable, :boolean_downcase, :default
-            config :enviable, :boolean_downcase, :ascii
-            ```
-            """
-          ],
+         ```elixir
+         config :enviable, :boolean_downcase, true
+         config :enviable, :boolean_downcase, :default
+         config :enviable, :boolean_downcase, :ascii
+         ```
+         """}
+        | casefold
+      ],
       truthy: [
         type: {:list, :string},
         doc: """
@@ -608,6 +608,8 @@ defmodule Enviable.Conversion.Schema do
     end
   end
 
+  @atom_term quote(do: {atom(), term()})
+
   # Returns the quoted option typespec for a single conversion layer: a union of
   # `{key, type}` tuples. Must be used with `unquote/1` in a typespec.
   #
@@ -640,7 +642,7 @@ defmodule Enviable.Conversion.Schema do
               do: [{:default, quote(do: term())}],
               else: []
 
-          [as_spec | encoded_default] ++ specs ++ [quote(do: {atom(), term()})]
+          [@atom_term, as_spec | encoded_default] ++ specs
       end
 
     TypeSpec.union(specs)
