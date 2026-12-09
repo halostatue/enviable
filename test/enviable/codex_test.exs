@@ -1,5 +1,5 @@
 defmodule Enviable.CodexTest do
-  use ExUnit.Case
+  use ExUnit.Case, async: false
 
   alias Enviable.Codex
   alias Enviable.Value

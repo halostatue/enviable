@@ -1,5 +1,5 @@
 defmodule Enviable.ValueTest do
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
   alias Enviable.Value
 

@@ -145,7 +145,7 @@ defmodule Enviable.Conversion.Config do
 
   defp prepare(type, opts) when type in [:base64, :url_base64] do
     decode_opts = if opts.ignore_whitespace, do: [ignore: :whitespace], else: []
-    {:ok, %{decode_opts: decode_opts ++ [padding: opts.padding]}}
+    {:ok, %{decode_opts: [{:padding, opts.padding} | decode_opts]}}
   end
 
   defp prepare(:list, opts) do
