@@ -3268,7 +3268,7 @@ defmodule Enviable do
   """
   @doc group: "Env"
   @spec get_env(String.t() | Value.t(), default) :: String.t() | default
-        when default: String.t() | nil
+        when default: String.t() | nil | Value.t()
   def get_env(var, default \\ nil) do
     Value.__unwrap__(Codex.get_env(var, default))
   end
