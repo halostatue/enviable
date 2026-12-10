@@ -77,6 +77,52 @@ fetch_env_as_integer!("PORT", or_raise: "PORT must be set")
 The `get_env_as_TYPE/2` conversions also accept `or_raise:` to raise on an
 unset variable instead of returning a default (see `enviable:conversions`).
 
+### Empty values
+
+An empty variable (`PORT=`, value `""`) is set, not unset. By default it is
+passed to conversion (and usually fails to convert) and defaults do not apply.
+Use `if_empty:` to choose the behaviour. Invalid `if_empty:` values raise
+`Enviable.OptionError`.
+
+`get_env/2` and `get_env_as*` accept `if_empty: :default`, `if_empty: :raise`,
+or `if_empty: {:raise, message}`. `get_env/2` also takes `default:` and
+`if_empty:` as a keyword list:
+
+```elixir
+get_env("PORT", default: "4000", if_empty: :default)                # "4000" if unset or empty
+get_env_as_integer("PORT", default: 4000, if_empty: :default)       # conversion default applies
+get_env_as_integer("PORT", default: 4000, if_empty: :raise)         # unset -> 4000, empty raises
+get_env_as_integer("PORT", if_empty: :raise, or_raise: "PORT is required")
+get_env_as_integer("PORT", if_empty: {:raise, "PORT must not be empty"})
+```
+
+`:raise` raises what an unset variable would raise: the `or_raise:` message if
+given, otherwise `System.EnvError`.
+
+`fetch_env!/2`, `fetch_env_as!` and `fetch_env_as_TYPE!` accept `if_empty:` as
+a string (or `Enviable.Value`) replacement, `:error`, or `{:error, message}`.
+The error forms make an empty value the function's error and raise: the
+message, the `or_raise:` message, or `System.EnvError`.
+
+`fetch_env_as` and `fetch_env_as_TYPE` (non-bang) accept a replacement or
+`:error`, which returns `:error`. They do not accept `{:error, message}`
+because there is nowhere to return the message; it raises
+`Enviable.OptionError`.
+
+```elixir
+fetch_env!("PORT", if_empty: "4000")                                # required, "" -> "4000"
+fetch_env_as_integer!("PORT", if_empty: :error, or_raise: "PORT is required")
+fetch_env_as_integer("PORT", if_empty: :error)                      # :error when ""
+```
+
+Get functions take `:raise`; fetch functions take `:error`. `:default` is not
+valid for fetch functions, and a replacement string is not valid for get
+functions. `fetch_env/1` does not accept `if_empty:`. `fetch_env!/2` accepts
+only `or_raise:` and `if_empty:`; any other key raises
+`Enviable.OptionError`, so a misspelled `if_empty:` is not silently ignored.
+(For `fetch_env_as*`, unknown keys are only detected when the variable is
+set.)
+
 ## Setting and deleting
 
 ```elixir

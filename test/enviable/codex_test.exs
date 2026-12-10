@@ -173,4 +173,314 @@ defmodule Enviable.CodexTest do
       assert Codex.put_env(%{}) == :ok
     end
   end
+
+  describe "default/3" do
+    test "applies a string, Value, or nil default to an unset value" do
+      unset = Codex.get_env(@test_var)
+
+      assert unset |> Codex.default("d") |> to_string() == "d"
+      assert unset |> Codex.default(%Value{name: "OTHER", value: "v"}) |> to_string() == "v"
+      assert unset |> Codex.default(nil) |> Codex.unset?()
+      assert unset |> Codex.default(%Value{name: "OTHER", value: nil}) |> Codex.unset?()
+    end
+
+    test "keeps the name and source of the piped value" do
+      value = Codex.default(%Value{name: @test_var, value: nil, source: :map}, "d")
+      assert value.name == @test_var
+      assert value.source == :map
+
+      value =
+        Codex.default(%Value{name: @test_var, value: nil}, %Value{name: "OTHER", value: "v"})
+
+      assert value.name == @test_var
+    end
+
+    test "leaves set values unchanged" do
+      System.put_env(@test_var, "set")
+
+      assert @test_var |> Codex.get_env() |> Codex.default("d", if_empty: :default) |> to_string() ==
+               "set"
+    end
+
+    test "passes an empty value through without :if_empty" do
+      System.put_env(@test_var, "")
+      assert @test_var |> Codex.get_env() |> Codex.default("d") |> to_string() == ""
+    end
+
+    test "if_empty: :default replaces an empty value" do
+      System.put_env(@test_var, "")
+      empty = Codex.get_env(@test_var)
+
+      assert empty |> Codex.default("d", if_empty: :default) |> to_string() == "d"
+      assert empty |> Codex.default(nil, if_empty: :default) |> Codex.unset?()
+
+      assert empty
+             |> Codex.default(%Value{name: "OTHER", value: nil}, if_empty: :default)
+             |> Codex.unset?()
+    end
+
+    test "if_empty: :raise raises the unset error for the source" do
+      System.put_env(@test_var, "")
+
+      assert_raise System.EnvError, fn ->
+        @test_var |> Codex.get_env() |> Codex.default("d", if_empty: :raise)
+      end
+
+      assert_raise Enviable.EnvMapError, fn ->
+        %{@test_var => ""} |> Codex.get_env_map(@test_var) |> Codex.default("d", if_empty: :raise)
+      end
+    end
+
+    test "if_empty: {:raise, message} raises the message" do
+      System.put_env(@test_var, "")
+
+      assert_raise RuntimeError, "empty", fn ->
+        @test_var |> Codex.get_env() |> Codex.default("d", if_empty: {:raise, "empty"})
+      end
+    end
+
+    test "if_empty modes do not affect unset values" do
+      unset = Codex.get_env(@test_var)
+      assert unset |> Codex.default("d", if_empty: :raise) |> to_string() == "d"
+      assert unset |> Codex.default("d", if_empty: {:raise, "empty"}) |> to_string() == "d"
+    end
+
+    test "a secure input or default produces a secure result" do
+      System.put_env(@test_var, "")
+      secure_empty = @test_var |> Codex.get_env() |> Value.secure()
+
+      result = Codex.default(secure_empty, "d", if_empty: :default)
+      assert Value.secure?(result)
+      assert to_string(result) == "d"
+
+      secure_default = Value.secure(%Value{name: "OTHER", value: "s"})
+      result = Codex.default(%Value{name: @test_var, value: nil}, secure_default)
+      assert Value.secure?(result)
+      assert to_string(result) == "s"
+    end
+
+    test "rejects invalid :if_empty values" do
+      value = Codex.get_env(@test_var)
+
+      for invalid <- [nil, false, true, "d", {:raise, :atom}, :other] do
+        assert_raise Enviable.OptionError, ~r/invalid `:if_empty` value/, fn ->
+          Codex.default(value, "d", if_empty: invalid)
+        end
+      end
+    end
+
+    test "rejects unknown options" do
+      assert_raise Enviable.OptionError, ~r/unknown option `:default`/, fn ->
+        @test_var |> Codex.get_env() |> Codex.default("d", default: "x")
+      end
+    end
+  end
+
+  describe "get_env/2 keyword form" do
+    test "matches the positional form and default/3" do
+      assert to_string(Codex.get_env(@test_var, default: "d")) == "d"
+      assert to_string(Codex.get_env(@test_var, "d")) == "d"
+      assert Codex.unset?(Codex.get_env(@test_var, []))
+
+      System.put_env(@test_var, "")
+      assert to_string(Codex.get_env(@test_var, default: "d")) == ""
+      assert to_string(Codex.get_env(@test_var, default: "d", if_empty: :default)) == "d"
+
+      assert Codex.get_env(@test_var, "d")
+             |> Codex.default("d", if_empty: :default)
+             |> to_string() ==
+               "d"
+    end
+
+    test "uses a Value name's inner value as the default" do
+      System.put_env(@test_var, "")
+      name = %Value{name: @test_var, value: "fallback"}
+
+      assert to_string(Codex.get_env(name, if_empty: :default)) == "fallback"
+      assert to_string(Codex.get_env(name, default: "explicit", if_empty: :default)) == "explicit"
+    end
+
+    test "rejects invalid options" do
+      assert_raise Enviable.OptionError, ~r/unknown option `:or_raise`/, fn ->
+        Codex.get_env(@test_var, or_raise: "x")
+      end
+
+      assert_raise Enviable.OptionError, ~r/invalid `:default` value/, fn ->
+        Codex.get_env(@test_var, default: 4000)
+      end
+
+      assert_raise Enviable.OptionError, ~r/invalid `:if_empty` value/, fn ->
+        Codex.get_env(@test_var, if_empty: "4000")
+      end
+
+      assert_raise Enviable.OptionError, ~r/options must be a keyword list/, fn ->
+        Codex.get_env(@test_var, ~c"abc")
+      end
+    end
+  end
+
+  describe "get_env_once/2 keyword form" do
+    test "erases the variable and returns a secure value" do
+      System.put_env(@test_var, "")
+      value = Codex.get_env_once(@test_var, default: "d", if_empty: :default)
+
+      assert Value.secure?(value)
+      assert to_string(value) == "d"
+      assert System.get_env(@test_var) == nil
+    end
+
+    test "erases the variable before raising" do
+      System.put_env(@test_var, "")
+
+      assert_raise System.EnvError, fn -> Codex.get_env_once(@test_var, if_empty: :raise) end
+      assert System.get_env(@test_var) == nil
+    end
+
+    test "does not erase the variable on invalid options" do
+      System.put_env(@test_var, "")
+
+      assert_raise Enviable.OptionError, fn -> Codex.get_env_once(@test_var, if_empty: true) end
+      assert System.get_env(@test_var) == ""
+    end
+  end
+
+  describe "get_env_map/3 keyword form" do
+    test "applies :default and :if_empty" do
+      env = %{@test_var => ""}
+
+      assert to_string(Codex.get_env_map(env, @test_var, default: "d")) == ""
+
+      value = Codex.get_env_map(env, @test_var, default: "d", if_empty: :default)
+      assert to_string(value) == "d"
+      assert value.source == :map
+
+      assert to_string(Codex.get_env_map(%{}, @test_var, default: "d")) == "d"
+    end
+  end
+
+  describe "fetch_env!/2 with :if_empty" do
+    test "replaces an empty value with a string or set Value" do
+      System.put_env(@test_var, "")
+
+      assert to_string(Codex.fetch_env!(@test_var, if_empty: "d")) == "d"
+
+      fallback = %Value{name: "OTHER", value: "v"}
+      value = Codex.fetch_env!(@test_var, if_empty: fallback)
+      assert to_string(value) == "v"
+      assert value.name == @test_var
+    end
+
+    test ":error and an unset fallback raise as unset" do
+      System.put_env(@test_var, "")
+
+      assert_raise System.EnvError, fn -> Codex.fetch_env!(@test_var, if_empty: :error) end
+
+      assert_raise System.EnvError, fn ->
+        Codex.fetch_env!(@test_var, if_empty: %Value{name: "OTHER", value: nil})
+      end
+
+      assert_raise RuntimeError, "required", fn ->
+        Codex.fetch_env!(@test_var, if_empty: :error, or_raise: "required")
+      end
+    end
+
+    test "{:error, message} overrides :or_raise" do
+      System.put_env(@test_var, "")
+
+      assert_raise RuntimeError, "empty", fn ->
+        Codex.fetch_env!(@test_var, if_empty: {:error, "empty"}, or_raise: "required")
+      end
+    end
+
+    test "unset variables still raise the usual error" do
+      assert_raise System.EnvError, fn -> Codex.fetch_env!(@test_var, if_empty: "d") end
+    end
+
+    test "rejects non-keyword options" do
+      assert_raise Enviable.OptionError, ~r/options must be a keyword list/, fn ->
+        Codex.fetch_env!(@test_var, [:bad])
+      end
+    end
+
+    test "non-empty values are unchanged" do
+      System.put_env(@test_var, "set")
+      assert to_string(Codex.fetch_env!(@test_var, if_empty: :error)) == "set"
+    end
+
+    test "rejects unknown options in every fetch function" do
+      System.put_env(@test_var, "set")
+      pattern = ~r/unknown options? `:if_emtpy`.*supported: `:or_raise`, `:if_empty`/
+
+      assert_raise Enviable.OptionError, pattern, fn ->
+        Codex.fetch_env!(@test_var, if_emtpy: :error)
+      end
+
+      assert_raise Enviable.OptionError, pattern, fn ->
+        Codex.fetch_env_once!(@test_var, if_emtpy: :error)
+      end
+
+      assert_raise Enviable.OptionError, pattern, fn ->
+        Codex.fetch_env_map!(%{@test_var => "set"}, @test_var, if_emtpy: :error)
+      end
+
+      assert_raise Enviable.OptionError, ~r/unknown option `:default`/, fn ->
+        Codex.fetch_env!(@test_var, default: "x")
+      end
+    end
+
+    test "rejects invalid :if_empty values even when the variable is set" do
+      System.put_env(@test_var, "set")
+
+      for invalid <- [nil, false, true, :default, :raise, {:raise, "x"}, {:error, 1}] do
+        assert_raise Enviable.OptionError, ~r/invalid `:if_empty` value/, fn ->
+          Codex.fetch_env!(@test_var, if_empty: invalid)
+        end
+      end
+    end
+  end
+
+  describe "fetch_env_once!/2 with :if_empty" do
+    test "replaces an empty value and erases the variable" do
+      System.put_env(@test_var, "")
+      value = Codex.fetch_env_once!(@test_var, if_empty: "d")
+
+      assert Value.secure?(value)
+      assert to_string(value) == "d"
+      assert System.get_env(@test_var) == nil
+    end
+
+    test "erases the variable before raising" do
+      System.put_env(@test_var, "")
+
+      assert_raise RuntimeError, "empty", fn ->
+        Codex.fetch_env_once!(@test_var, if_empty: {:error, "empty"})
+      end
+
+      assert System.get_env(@test_var) == nil
+    end
+  end
+
+  describe "fetch_env_map!/3 with :if_empty" do
+    test "replaces or raises for empty map values" do
+      env = %{@test_var => ""}
+
+      assert to_string(Codex.fetch_env_map!(env, @test_var, if_empty: "d")) == "d"
+
+      assert_raise Enviable.EnvMapError, fn ->
+        Codex.fetch_env_map!(env, @test_var, if_empty: :error)
+      end
+
+      assert_raise RuntimeError, "required", fn ->
+        Codex.fetch_env_map!(env, @test_var, if_empty: :error, or_raise: "required")
+      end
+    end
+
+    test "unwraps secure map values to check for empty" do
+      env = Codex.secure_map(%{@test_var => ""})
+      value = Codex.fetch_env_map!(env, @test_var, if_empty: "d")
+
+      assert Value.secure?(value)
+      assert to_string(value) == "d"
+    end
+  end
 end

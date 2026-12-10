@@ -83,7 +83,10 @@ usage_rules: [:enviable, "enviable:codex", "enviable:conversions"]
    or default. Pass `or_raise: "message"` to raise a custom message on an
    unset variable: on `*!` functions it replaces the default `System.EnvError`
    message; on conversions (`as_*` / `get_env_as_*`) it raises instead of
-   returning `nil` or a `:default` (the two cannot both be provided).
+   returning `nil` or a `:default` (the two cannot both be provided). An
+   empty variable (`""`) is set, not unset: use `default/3` with `if_empty:`
+   (Codex, see `enviable:codex`) or `if_empty:` (classic, see
+   `enviable:classic`) to treat it as unset or reject it.
 4. **Guard atom and module conversions** — use `safe_*` with `:allowed` for
    any value derived from untrusted input (see `enviable:credo`).
 
@@ -245,7 +248,9 @@ config :enviable, :paranoid, true               # wrap all Codex values in closu
    `as_module`) create new atoms, which are never garbage collected. Use the
    `safe_*` form with `:allowed` for untrusted input. See `enviable:credo`.
 3. **Strict options.** Invalid or misplaced options raise
-   `Enviable.OptionError` (not `ArgumentError`); unsupported conversions raise
+   `Enviable.OptionError` (not `ArgumentError`), including unknown keys and
+   invalid `if_empty:` values on retrieval functions; unsupported conversions
+   raise
    `Enviable.UnsupportedConversionError`. Error messages never include the
    offending value.
 4. **`put_env/2` with `nil`.** Deletes the variable rather than raising
@@ -259,6 +264,10 @@ config :enviable, :paranoid, true               # wrap all Codex values in closu
    is then a `term` rather than a strict `boolean()`.
 7. **Decimal dependency.** `*_as_decimal` / `as_decimal` require the `decimal`
    package.
+8. **Empty is not unset.** `PORT=` gives `""`, so `get_env("PORT", "4000")`
+   and conversion `default:` values do not apply and conversion usually
+   fails. Codex: `get_env("PORT") |> default("4000", if_empty: :default)`.
+   Classic: `get_env_as_integer("PORT", default: 4000, if_empty: :default)`.
 
 ## Resources
 
