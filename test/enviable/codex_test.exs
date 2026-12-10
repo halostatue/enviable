@@ -409,17 +409,21 @@ defmodule Enviable.CodexTest do
 
     test "rejects unknown options in every fetch function" do
       System.put_env(@test_var, "set")
+      # spellchecker:ignore-next-line
       pattern = ~r/unknown options? `:if_emtpy`.*supported: `:or_raise`, `:if_empty`/
 
       assert_raise Enviable.OptionError, pattern, fn ->
+        # spellchecker:ignore-next-line
         Codex.fetch_env!(@test_var, if_emtpy: :error)
       end
 
       assert_raise Enviable.OptionError, pattern, fn ->
+        # spellchecker:ignore-next-line
         Codex.fetch_env_once!(@test_var, if_emtpy: :error)
       end
 
       assert_raise Enviable.OptionError, pattern, fn ->
+        # spellchecker:ignore-next-line
         Codex.fetch_env_map!(%{@test_var => "set"}, @test_var, if_emtpy: :error)
       end
 

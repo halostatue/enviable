@@ -1320,10 +1320,12 @@ defmodule Enviable.ConversionTest do
 
     test "multiple unknown options are listed together" do
       assert_config_error(
+        # spellchecker:ignore-next-line
         "unknown options `:bsae`, `:dfault` (supported: `:base`, `:default`, `:or_raise`)",
         "1",
         :integer,
         bsae: 16,
+        # spellchecker:ignore-next-line
         dfault: 1
       )
     end
