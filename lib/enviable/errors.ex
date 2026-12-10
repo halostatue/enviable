@@ -65,6 +65,10 @@ defmodule Enviable.OptionError do
   value of the wrong type, conflicting options, or a `:default` that cannot be used for
   the requested type.
 
+  This is also raised when retrieval options (such as `:if_empty` or the keyword form of
+  `Enviable.Codex.get_env/2`) are invalid. These have no conversion type, so `:type` is
+  `nil`.
+
   The message never includes `:default` values, which may be secrets.
 
   ### Fields
@@ -72,7 +76,7 @@ defmodule Enviable.OptionError do
   - `:env`: the variable name
   - `:source`: `:env`, `:map`, or `:default` (a list default element was invalid)
   - `:index`: the list element index of an invalid list default element, or `nil`
-  - `:type`: the requested conversion type
+  - `:type`: the requested conversion type, or `nil` for retrieval options
   - `:key`: the invalid option, a list of unknown options, or `nil`
   - `:reason`: a description of the problem
   """
@@ -89,6 +93,10 @@ defmodule Enviable.OptionError do
         }
 
   @impl Exception
+  def message(%{env: env, type: nil, source: source, index: index, reason: reason}) do
+    "invalid options for #{Enviable.Errors.label(env, source, index)}: #{reason}"
+  end
+
   def message(%{env: env, type: type, source: source, index: index, reason: reason}) do
     "could not convert #{Enviable.Errors.label(env, source, index)} to type #{Enviable.Errors.format_type(type)}: #{reason}"
   end

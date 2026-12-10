@@ -112,6 +112,33 @@ defmodule Enviable.Value do
   @spec unset?(t()) :: boolean()
   def unset?(value), do: is_unset(value)
 
+  @doc """
+  Returns `true` if the Value is an empty string (`""`).
+
+  An empty Value is set, not unset: `set?/1` returns `true` and `empty?/1` returns `false`
+  for an unset Value.
+
+  ### Examples
+
+  ```elixir
+  iex> Enviable.Value.empty?(%Enviable.Value{name: "PORT", value: ""})
+  true
+
+  iex> Enviable.Value.empty?(%Enviable.Value{name: "PORT", value: "4000"})
+  false
+
+  iex> Enviable.Value.empty?(%Enviable.Value{name: "PORT", value: nil})
+  false
+
+  iex> Enviable.Value.empty?(Enviable.Value.secure(%Enviable.Value{name: "PORT", value: ""}))
+  true
+  ```
+  """
+  @doc since: "3.2.0"
+  @spec empty?(t()) :: boolean()
+  def empty?(%__MODULE__{value: closure}) when is_function(closure, 0), do: closure.() == ""
+  def empty?(%__MODULE__{value: value}), do: value == ""
+
   @doc false
   def __unwrap__(%__MODULE__{value: closure}) when is_function(closure, 0), do: closure.()
   def __unwrap__(%__MODULE__{value: nil}), do: nil

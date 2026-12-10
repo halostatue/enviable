@@ -1,5 +1,52 @@
 # Enviable Changelog
 
+## 3.2.0 / 2026-12-10
+
+> Implemented with [Kiro][kiro], with auto routing.
+
+- Empty variables (`FOO=`, which is returned as `""`) can be treated as unset
+  or rejected with a new `if_empty:` option. Without it, `""` is returned and
+  converted as before.
+
+  `get` functions accept `if_empty: :default`, `if_empty: :raise`, or
+  `if_empty: {:raise, message}`. `:default` uses the function's default value.
+
+  `fetch!` functions accept `if_empty: value`, `if_empty: :error`, or
+  `if_empty: {:error, message}`. A string or set Value replaces the empty
+  value. `:error` and `{:error, message}` treat the empty value as unset,
+  raising an exception from `fetch!` functions.
+
+  `fetch_env_as*` functions accept `if_empty: value` or `if_empty: :error`. A
+  string or set Value replaces the empty value. `:error` treats the empty
+  value as unset and returns `:error`.
+
+  Bare `:raise` and `:error` use the `or_raise` message where it is supported.
+
+  ```elixir
+  get_env_as_integer("PORT", default: 4000, if_empty: :default)
+  fetch_env!("PORT", if_empty: :error, or_raise: ~S("PORT" is required))
+  ```
+
+  The `once` family of functions in `Enviable.Codex` _erase the variable_
+  before raising on an empty value.
+
+- `Enviable.OptionError` now covers value retrieval options as well as
+  conversion options.
+
+- `Enviable.Codex.default/3` is an alternative way of specifying a default in
+  a conversion pipeline with empty value (`""`) consideration. All three of
+  these are the same:
+
+  ```elixir
+  get_env("PORT") |> default("4000", if_empty: :default) |> as_integer()
+  get_env("PORT") |> default(nil, if_empty: :default) |> as_integer(default: 4000)
+  get_env("PORT", default: "4000", if_empty: :default) |> as_integer()
+  ```
+
+- `Enviable.Value.empty?/1` (delegated as `Enviable.Codex.empty?/1`) returns
+  `true` for a set Value whose inner value is `""`, including secure Values.
+  An unset Value is not empty.
+
 ## 3.1.0 / 2026-11-08
 
 > Implemented with [Kiro][kiro], with auto routing.

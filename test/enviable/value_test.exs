@@ -5,6 +5,8 @@ defmodule Enviable.ValueTest do
 
   require Value
 
+  doctest Enviable.Value
+
   defp plain(value \\ "secret"), do: %Value{name: "VAR", value: value}
 
   describe "secure/1" do
@@ -67,6 +69,22 @@ defmodule Enviable.ValueTest do
       secured = Value.secure(plain())
       assert Value.set?(secured)
       refute Value.unset?(secured)
+    end
+  end
+
+  describe "empty?/1" do
+    test "is true only for a set empty string, including when secured" do
+      assert Value.empty?(plain(""))
+      assert plain("") |> Value.secure() |> Value.empty?()
+
+      refute Value.empty?(plain())
+      refute plain() |> Value.secure() |> Value.empty?()
+      refute Value.empty?(plain(nil))
+    end
+
+    test "an empty value is set" do
+      assert Value.set?(plain(""))
+      refute Value.unset?(plain(""))
     end
   end
 

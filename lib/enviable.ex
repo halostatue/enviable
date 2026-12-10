@@ -213,6 +213,15 @@ defmodule Enviable do
   [foo: "", bar: nil]
   ```
 
+  The `:if_empty` option changes how an empty variable value (`""`) is handled.
+
+  - `if_empty: :default` treats the `""` value as unset (`nil`), using `:default`
+
+  - `if_empty: :raise` raises an exception as if the variable were unset, using the
+    `:or_raise` message if present
+
+  - `if_empty: {:raise, message}` raises an exception with `message`
+
   ### Examples
 
   ```elixir
@@ -266,14 +275,39 @@ defmodule Enviable do
   ["1", "2", "3"]
   iex> get_env_as("LIST", {:list, :integer}, delimiter: ";")
   [1, 2, 3]
+
+  iex> put_env("PORT", "")
+  iex> get_env_as("PORT", :integer, default: 4000)
+  ** (Enviable.ConversionError) could not convert environment variable "PORT" to type integer
+
+  iex> put_env("PORT", "")
+  iex> get_env_as("PORT", :integer, default: 4000, if_empty: :default)
+  4000
+  iex> get_env_as("PORT", :integer, if_empty: :default)
+  nil
+
+  iex> put_env("PORT", "")
+  iex> get_env_as("PORT", :integer, if_empty: :raise)
+  ** (System.EnvError) could not fetch environment variable "PORT" because it is not set
+
+  iex> put_env("PORT", "")
+  iex> get_env_as("PORT", :integer, if_empty: :raise, or_raise: "PORT is required")
+  ** (RuntimeError) PORT is required
+
+  iex> put_env("PORT", "")
+  iex> get_env_as("PORT", :integer, default: 4000, if_empty: {:raise, "PORT must not be empty"})
+  ** (RuntimeError) PORT must not be empty
   ```
   """
   @doc since: "1.1.0"
   @doc group: "Conversion"
   @spec get_env_as(String.t(), Conversion.conversion(), keyword()) :: nil | term()
   def get_env_as(varname, type, opts \\ []) when is_list(opts) do
+    {empty_opts, opts} = split_if_empty(opts)
+
     varname
     |> Codex.get_env()
+    |> Codex.default(nil, get_empty_opts(empty_opts, opts))
     |> Conversion.convert_as(type, opts)
   end
 
@@ -283,7 +317,7 @@ defmodule Enviable do
   atom_options = """
   ### Options
 
-  #{Schema.docs(:atom)}
+  #{Schema.docs(:atom, if_empty: :get)}
 
   The `default` may be passed _either_ as a `t:atom/0` value, _or_ in options as
   `default: value` — not both.
@@ -322,7 +356,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_atom(
           String.t(),
-          atom() | String.t() | [unquote(Schema.option_typespec(:atom))]
+          atom() | String.t() | [unquote(Schema.option_typespec(:atom, if_empty: :get))]
         ) :: nil | atom()
   def get_env_as_atom(varname, opts \\ [])
 
@@ -366,7 +400,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_safe_atom(
           String.t(),
-          atom() | String.t() | [unquote(Schema.option_typespec(:safe_atom))]
+          atom() | String.t() | [unquote(Schema.option_typespec(:safe_atom, if_empty: :get))]
         ) :: nil | atom()
   def get_env_as_safe_atom(varname, opts \\ [])
 
@@ -386,7 +420,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:boolean)}
+  #{Schema.docs(:boolean, if_empty: :get)}
 
   The `default` may be passed _either_ as a `t:boolean/0` value, _or_ in options as
   `default: value` — not both.
@@ -447,7 +481,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_boolean(
           String.t(),
-          boolean() | [unquote(Schema.option_typespec(:boolean))]
+          boolean() | [unquote(Schema.option_typespec(:boolean, if_empty: :get))]
         ) :: boolean() | term()
   def get_env_as_boolean(varname, opts \\ [])
 
@@ -462,7 +496,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:charlist)}
+  #{Schema.docs(:charlist, if_empty: :get)}
 
   The `default` may be passed _either_ as a `t:binary/0` or `t:charlist/0` value, _or_ in
   options as `default: value` — not both.
@@ -494,7 +528,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_charlist(
           String.t(),
-          String.t() | charlist | [unquote(Schema.option_typespec(:charlist))]
+          String.t() | charlist | [unquote(Schema.option_typespec(:charlist, if_empty: :get))]
         ) :: nil | charlist()
   def get_env_as_charlist(varname, opts \\ [])
 
@@ -517,7 +551,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:integer)}
+  #{Schema.docs(:integer, if_empty: :get)}
 
   The `default` may be passed _either_ as a `t:integer/0` or `t:binary/0` value, _or_ in
   options as `default: value` — not both.
@@ -563,7 +597,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_integer(
           String.t(),
-          integer() | String.t() | [unquote(Schema.option_typespec(:integer))]
+          integer() | String.t() | [unquote(Schema.option_typespec(:integer, if_empty: :get))]
         ) :: nil | integer()
   def get_env_as_integer(varname, opts \\ [])
 
@@ -579,7 +613,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:float)}
+  #{Schema.docs(:float, if_empty: :get)}
 
   The `default` may be passed _either_ as a `t:float/0`, `t:integer/0`, or `t:binary/0`
   value, _or_ in options as `default: value` — not both.
@@ -624,7 +658,10 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_float(
           String.t(),
-          float() | integer() | String.t() | [unquote(Schema.option_typespec(:float))]
+          float()
+          | integer()
+          | String.t()
+          | [unquote(Schema.option_typespec(:float, if_empty: :get))]
         ) :: nil | float()
   def get_env_as_float(varname, opts \\ [])
 
@@ -641,7 +678,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:json)}
+  #{Schema.docs(:json, if_empty: :get)}
 
   ### Examples
 
@@ -673,7 +710,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_json(
           String.t(),
-          [unquote(Schema.option_typespec(:json))]
+          [unquote(Schema.option_typespec(:json, if_empty: :get))]
         ) :: Conversion.json()
   def get_env_as_json(varname, opts \\ []) do
     get_env_as(varname, :json, opts)
@@ -682,7 +719,7 @@ defmodule Enviable do
   module_options = """
   ### Options
 
-  #{Schema.docs(:module)}
+  #{Schema.docs(:module, if_empty: :get)}
 
   The `default` may be passed _either_ as a `t:atom/0` or `t:binary/0` value, _or_ in
   options as `default: value` — not both.
@@ -718,7 +755,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_module(
           String.t(),
-          module() | String.t() | [unquote(Schema.option_typespec(:module))]
+          module() | String.t() | [unquote(Schema.option_typespec(:module, if_empty: :get))]
         ) :: nil | module()
   def get_env_as_module(varname, opts \\ [])
 
@@ -759,7 +796,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_safe_module(
           String.t(),
-          module() | String.t() | [unquote(Schema.option_typespec(:safe_module))]
+          module() | String.t() | [unquote(Schema.option_typespec(:safe_module, if_empty: :get))]
         ) :: nil | module()
   def get_env_as_safe_module(varname, opts \\ [])
 
@@ -775,7 +812,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:log_level)}
+  #{Schema.docs(:log_level, if_empty: :get)}
 
   The `default` may be passed _either_ as a `t:atom/0` or `t:binary/0` value, _or_ in
   options as `default: value` — not both.
@@ -807,7 +844,9 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_log_level(
           String.t(),
-          Conversion.log_level() | String.t() | [unquote(Schema.option_typespec(:log_level))]
+          Conversion.log_level()
+          | String.t()
+          | [unquote(Schema.option_typespec(:log_level, if_empty: :get))]
         ) :: nil | Conversion.log_level()
   def get_env_as_log_level(varname, opts \\ [])
 
@@ -822,7 +861,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:pem)}
+  #{Schema.docs(:pem, if_empty: :get)}
 
   ### Examples
 
@@ -839,7 +878,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_pem(
           String.t(),
-          [unquote(Schema.option_typespec(:pem))]
+          [unquote(Schema.option_typespec(:pem, if_empty: :get))]
         ) :: nil | Conversion.pem()
   def get_env_as_pem(varname, opts \\ []) do
     get_env_as(varname, :pem, opts)
@@ -915,7 +954,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:base16, as: :encoded)}
+  #{Schema.docs(:base16, as: :encoded, if_empty: :get)}
 
   ### Examples
 
@@ -941,7 +980,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_base16(
           String.t(),
-          [unquote(Schema.option_typespec(:base16, as: :encoded))]
+          [unquote(Schema.option_typespec(:base16, as: :encoded, if_empty: :get))]
         ) :: nil | term()
   def get_env_as_base16(varname, opts \\ []) do
     {type, opts} =
@@ -959,7 +998,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:base32, as: :encoded)}
+  #{Schema.docs(:base32, as: :encoded, if_empty: :get)}
 
   ### Examples
 
@@ -985,7 +1024,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_base32(
           String.t(),
-          [unquote(Schema.option_typespec(:base32, as: :encoded))]
+          [unquote(Schema.option_typespec(:base32, as: :encoded, if_empty: :get))]
         ) :: nil | term()
   def get_env_as_base32(varname, opts \\ []) do
     {type, opts} =
@@ -1003,7 +1042,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:hex32, as: :encoded)}
+  #{Schema.docs(:hex32, as: :encoded, if_empty: :get)}
 
   ### Examples
 
@@ -1029,7 +1068,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_hex32(
           String.t(),
-          [unquote(Schema.option_typespec(:hex32, as: :encoded))]
+          [unquote(Schema.option_typespec(:hex32, as: :encoded, if_empty: :get))]
         ) :: nil | term()
   def get_env_as_hex32(varname, opts \\ []) do
     {type, opts} =
@@ -1047,7 +1086,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:base64, as: :encoded)}
+  #{Schema.docs(:base64, as: :encoded, if_empty: :get)}
 
   ### Examples
 
@@ -1073,7 +1112,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_base64(
           String.t(),
-          [unquote(Schema.option_typespec(:base64, as: :encoded))]
+          [unquote(Schema.option_typespec(:base64, as: :encoded, if_empty: :get))]
         ) :: nil | term()
   def get_env_as_base64(varname, opts \\ []) do
     {type, opts} =
@@ -1091,7 +1130,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:url_base64, as: :encoded)}
+  #{Schema.docs(:url_base64, as: :encoded, if_empty: :get)}
 
   ### Examples
 
@@ -1117,7 +1156,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_url_base64(
           String.t(),
-          [unquote(Schema.option_typespec(:url_base64, as: :encoded))]
+          [unquote(Schema.option_typespec(:url_base64, as: :encoded, if_empty: :get))]
         ) :: nil | term()
   def get_env_as_url_base64(varname, opts \\ []) do
     {type, opts} =
@@ -1134,7 +1173,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:list, as: :list)}
+  #{Schema.docs(:list, as: :list, if_empty: :get)}
 
   ### Examples
 
@@ -1156,7 +1195,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_list(
           String.t(),
-          [Conversion.as_list_opt()]
+          [Conversion.as_list_opt() | {:if_empty, :default | :raise | {:raise, String.t()}}]
         ) :: nil | list()
   def get_env_as_list(varname, opts \\ []) do
     {type, opts} =
@@ -1225,9 +1264,26 @@ defmodule Enviable do
   `:or_raise` options are ignored in `fetch_env_as/3` and the related `fetch_env_as_*`
   functions.
 
+  The `:if_empty` option changes how an empty variable value (`""`) is handled.
+
+  - `if_empty: String.t()` will replace the empty value with the provided value
+
+  - `if_empty: Enviable.Value.t()` will replace the empty value with the provided value if
+    the value is set but will return `:error` if it is unset.
+
+  - `if_empty: :error` will return `:error`.
+
   ### Examples
 
   ```elixir
+  iex> put_env("PORT", "")
+  iex> fetch_env_as("PORT", :integer, if_empty: "4000")
+  {:ok, 4000}
+  iex> fetch_env_as("PORT", :integer, if_empty: :error)
+  :error
+  iex> fetch_env_as("PORT", :integer, if_empty: {:error, "PORT must not be empty"})
+  ** (Enviable.OptionError) invalid options for environment variable "PORT": invalid `:if_empty` value (expected a string, Value, or :error)
+
   iex> fetch_env_as("UNSET", :atom)
   :error
 
@@ -1275,19 +1331,24 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as(String.t(), Conversion.conversion(), keyword()) :: {:ok, term()} | :error
   def fetch_env_as(varname, type, opts \\ []) when is_list(opts) do
-    case Codex.fetch_env(varname) do
-      :error ->
+    {empty_opts, opts} = split_if_empty(opts)
+
+    case Codex.__fetch_if_empty__(fetch_value(varname), empty_opts) do
+      {:ok, %Value{value: nil}} ->
         :error
 
       {:ok, value} ->
         {:ok, Conversion.convert_as(value, type, Keyword.drop(opts, [:default, :or_raise]))}
+
+      _unset_or_raise ->
+        :error
     end
   end
 
   atom_options = """
   ### Options
 
-  #{Schema.docs(:atom, except: [:default, :or_raise])}
+  #{Schema.docs(:atom, except: [:default, :or_raise], if_empty: :fetch)}
   """
 
   @doc """
@@ -1317,7 +1378,11 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_atom(
           String.t(),
-          [unquote(Schema.option_typespec(:atom, except: [:default, :or_raise]))]
+          [
+            unquote(
+              Schema.option_typespec(:atom, except: [:default, :or_raise], if_empty: :fetch)
+            )
+          ]
         ) :: {:ok, atom()} | :error
   def fetch_env_as_atom(varname, opts \\ []) do
     fetch_env_as(varname, :atom, opts)
@@ -1351,7 +1416,11 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_safe_atom(
           String.t(),
-          [unquote(Schema.option_typespec(:safe_atom, except: [:default, :or_raise]))]
+          [
+            unquote(
+              Schema.option_typespec(:safe_atom, except: [:default, :or_raise], if_empty: :fetch)
+            )
+          ]
         ) :: {:ok, atom()} | :error
   def fetch_env_as_safe_atom(varname, opts \\ []) do
     fetch_env_as(varname, :safe_atom, opts)
@@ -1367,7 +1436,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:boolean, except: [:default, :or_raise])}
+  #{Schema.docs(:boolean, except: [:default, :or_raise], if_empty: :fetch)}
 
   ### Examples
 
@@ -1408,7 +1477,11 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_boolean(
           String.t(),
-          [unquote(Schema.option_typespec(:boolean, except: [:default, :or_raise]))]
+          [
+            unquote(
+              Schema.option_typespec(:boolean, except: [:default, :or_raise], if_empty: :fetch)
+            )
+          ]
         ) :: {:ok, boolean() | term()} | :error
   def fetch_env_as_boolean(varname, opts \\ []) do
     fetch_env_as(varname, :boolean, opts)
@@ -1442,7 +1515,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:integer, except: [:default, :or_raise])}
+  #{Schema.docs(:integer, except: [:default, :or_raise], if_empty: :fetch)}
 
   Failure to parse the value of the environment variable will result in an exception.
 
@@ -1469,7 +1542,11 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_integer(
           String.t(),
-          [unquote(Schema.option_typespec(:integer, except: [:default, :or_raise]))]
+          [
+            unquote(
+              Schema.option_typespec(:integer, except: [:default, :or_raise], if_empty: :fetch)
+            )
+          ]
         ) :: {:ok, integer()} | :error
   def fetch_env_as_integer(varname, opts \\ []) do
     fetch_env_as(varname, :integer, opts)
@@ -1508,7 +1585,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:json, except: [:default, :or_raise])}
+  #{Schema.docs(:json, except: [:default, :or_raise], if_empty: :fetch)}
 
   ### Examples
 
@@ -1529,7 +1606,11 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_json(
           String.t(),
-          [unquote(Schema.option_typespec(:json, except: [:default, :or_raise]))]
+          [
+            unquote(
+              Schema.option_typespec(:json, except: [:default, :or_raise], if_empty: :fetch)
+            )
+          ]
         ) :: {:ok, Conversion.json()} | :error
   def fetch_env_as_json(varname, opts \\ []) do
     fetch_env_as(varname, :json, opts)
@@ -1538,7 +1619,7 @@ defmodule Enviable do
   module_options = """
   ### Options
 
-  #{Schema.docs(:module, except: [:default, :or_raise])}
+  #{Schema.docs(:module, except: [:default, :or_raise], if_empty: :fetch)}
   """
 
   @doc """
@@ -1568,7 +1649,11 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_module(
           String.t(),
-          [unquote(Schema.option_typespec(:module, except: [:default, :or_raise]))]
+          [
+            unquote(
+              Schema.option_typespec(:module, except: [:default, :or_raise], if_empty: :fetch)
+            )
+          ]
         ) :: {:ok, module()} | :error
   def fetch_env_as_module(varname, opts \\ []) do
     fetch_env_as(varname, :module, opts)
@@ -1603,7 +1688,14 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_safe_module(
           String.t(),
-          [unquote(Schema.option_typespec(:safe_module, except: [:default, :or_raise]))]
+          [
+            unquote(
+              Schema.option_typespec(:safe_module,
+                except: [:default, :or_raise],
+                if_empty: :fetch
+              )
+            )
+          ]
         ) :: {:ok, module()} | :error
   def fetch_env_as_safe_module(varname, opts \\ []) do
     fetch_env_as(varname, :safe_module, opts)
@@ -1637,7 +1729,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:pem, except: [:default, :or_raise])}
+  #{Schema.docs(:pem, except: [:default, :or_raise], if_empty: :fetch)}
 
   ### Examples
 
@@ -1654,7 +1746,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_pem(
           String.t(),
-          [unquote(Schema.option_typespec(:pem, except: [:or_raise]))]
+          [unquote(Schema.option_typespec(:pem, except: [:or_raise], if_empty: :fetch))]
         ) :: {:ok, Conversion.pem()} | :error
   def fetch_env_as_pem(varname, opts \\ []) do
     fetch_env_as(varname, :pem, opts)
@@ -1730,7 +1822,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:base16, as: :encoded, except: [:default, :or_raise])}
+  #{Schema.docs(:base16, as: :encoded, except: [:default, :or_raise], if_empty: :fetch)}
 
   ### Examples
 
@@ -1756,7 +1848,15 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_base16(
           String.t(),
-          [unquote(Schema.option_typespec(:base16, as: :encoded, except: [:default, :or_raise]))]
+          [
+            unquote(
+              Schema.option_typespec(:base16,
+                as: :encoded,
+                except: [:default, :or_raise],
+                if_empty: :fetch
+              )
+            )
+          ]
         ) :: :error | {:ok, term()}
   def fetch_env_as_base16(varname, opts \\ []) do
     {type, opts} =
@@ -1774,7 +1874,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:base32, as: :encoded, except: [:default, :or_raise])}
+  #{Schema.docs(:base32, as: :encoded, except: [:default, :or_raise], if_empty: :fetch)}
 
   ### Examples
 
@@ -1800,7 +1900,15 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_base32(
           String.t(),
-          [unquote(Schema.option_typespec(:base32, as: :encoded, except: [:default, :or_raise]))]
+          [
+            unquote(
+              Schema.option_typespec(:base32,
+                as: :encoded,
+                except: [:default, :or_raise],
+                if_empty: :fetch
+              )
+            )
+          ]
         ) :: :error | {:ok, term()}
   def fetch_env_as_base32(varname, opts \\ []) do
     {type, opts} =
@@ -1818,7 +1926,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:hex32, as: :encoded, except: [:default, :or_raise])}
+  #{Schema.docs(:hex32, as: :encoded, except: [:default, :or_raise], if_empty: :fetch)}
 
   ### Examples
 
@@ -1844,7 +1952,15 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_hex32(
           String.t(),
-          [unquote(Schema.option_typespec(:hex32, as: :encoded, except: [:default, :or_raise]))]
+          [
+            unquote(
+              Schema.option_typespec(:hex32,
+                as: :encoded,
+                except: [:default, :or_raise],
+                if_empty: :fetch
+              )
+            )
+          ]
         ) :: :error | {:ok, term()}
   def fetch_env_as_hex32(varname, opts \\ []) do
     {type, opts} =
@@ -1862,7 +1978,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:base64, as: :encoded, except: [:default, :or_raise])}
+  #{Schema.docs(:base64, as: :encoded, except: [:default, :or_raise], if_empty: :fetch)}
 
   ### Examples
 
@@ -1888,7 +2004,15 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_base64(
           String.t(),
-          [unquote(Schema.option_typespec(:base64, as: :encoded, except: [:default, :or_raise]))]
+          [
+            unquote(
+              Schema.option_typespec(:base64,
+                as: :encoded,
+                except: [:default, :or_raise],
+                if_empty: :fetch
+              )
+            )
+          ]
         ) :: :error | {:ok, term()}
   def fetch_env_as_base64(varname, opts \\ []) do
     {type, opts} =
@@ -1906,7 +2030,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:url_base64, as: :encoded, except: [:default, :or_raise])}
+  #{Schema.docs(:url_base64, as: :encoded, except: [:default, :or_raise], if_empty: :fetch)}
 
   ### Examples
 
@@ -1934,7 +2058,11 @@ defmodule Enviable do
           String.t(),
           [
             unquote(
-              Schema.option_typespec(:url_base64, as: :encoded, except: [:default, :or_raise])
+              Schema.option_typespec(:url_base64,
+                as: :encoded,
+                except: [:default, :or_raise],
+                if_empty: :fetch
+              )
             )
           ]
         ) :: :error | {:ok, term()}
@@ -1953,7 +2081,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:list, as: :list, except: [:default, :or_raise])}
+  #{Schema.docs(:list, as: :list, except: [:default, :or_raise], if_empty: :fetch)}
 
   ### Examples
 
@@ -1975,7 +2103,15 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_list(
           String.t(),
-          [unquote(Schema.option_typespec(:list, as: :list, except: [:default, :or_raise]))]
+          [
+            unquote(
+              Schema.option_typespec(:list,
+                as: :list,
+                except: [:default, :or_raise],
+                if_empty: :fetch
+              )
+            )
+          ]
         ) :: :error | {:ok, list()}
   def fetch_env_as_list(varname, opts \\ []) do
     {type, opts} =
@@ -2045,9 +2181,33 @@ defmodule Enviable do
   See `Enviable.Conversion` for supported type conversions and options. The `:default`
   option is ignored in `fetch_env_as!/3` and the related `fetch_env_as_*!` functions.
 
+  The `:if_empty` option changes how an empty variable value (`""`) is handled.
+
+  - `if_empty: String.t()` replaces the empty value with the provided value
+
+  - `if_empty: Enviable.Value.t()` replaces the empty value with the provided value if
+    the value is set, and raises as for `:error` if it is unset
+
+  - `if_empty: :error` raises an exception as if the variable were unset, using the
+    `:or_raise` message if present
+
+  - `if_empty: {:error, message}` raises an exception with `message`
+
   ### Examples
 
   ```elixir
+  iex> put_env("PORT", "")
+  iex> fetch_env_as!("PORT", :integer, if_empty: "4000")
+  4000
+
+  iex> put_env("PORT", "")
+  iex> fetch_env_as!("PORT", :integer, if_empty: :error)
+  ** (System.EnvError) could not fetch environment variable "PORT" because it is not set
+
+  iex> put_env("PORT", "")
+  iex> fetch_env_as!("PORT", :integer, if_empty: {:error, "PORT must not be empty"})
+  ** (RuntimeError) PORT must not be empty
+
   iex> fetch_env_as!("UNSET", :atom)
   ** (System.EnvError) could not fetch environment variable "UNSET" because it is not set
 
@@ -2098,12 +2258,18 @@ defmodule Enviable do
     {fetch_opts, opts} =
       opts
       |> Keyword.delete(:default)
-      |> Keyword.split([:or_raise])
+      |> Keyword.split([:or_raise, :if_empty])
 
     varname
     |> Codex.fetch_env!(fetch_opts)
     |> Conversion.convert_as(type, opts)
   end
+
+  atom_options = """
+  ### Options
+
+  #{Schema.docs(:atom, except: [:default], if_empty: :fetch!)}
+  """
 
   @doc """
   Returns the value of an environment variable converted to `t:atom/0` or raises an
@@ -2132,7 +2298,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_atom!(
           String.t(),
-          [unquote(Schema.option_typespec(:atom, except: [:default]))]
+          [unquote(Schema.option_typespec(:atom, except: [:default], if_empty: :fetch))]
         ) :: atom()
   def fetch_env_as_atom!(varname, opts \\ []) do
     fetch_env_as!(varname, :atom, opts)
@@ -2166,7 +2332,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_safe_atom!(
           String.t(),
-          [unquote(Schema.option_typespec(:safe_atom, except: [:default]))]
+          [unquote(Schema.option_typespec(:safe_atom, except: [:default], if_empty: :fetch))]
         ) :: atom()
   def fetch_env_as_safe_atom!(varname, opts \\ []) do
     fetch_env_as!(varname, :safe_atom, opts)
@@ -2182,7 +2348,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:boolean, except: [:default])}
+  #{Schema.docs(:boolean, except: [:default], if_empty: :fetch!)}
 
   ### Examples
 
@@ -2223,7 +2389,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_boolean!(
           String.t(),
-          [unquote(Schema.option_typespec(:boolean, except: [:default]))]
+          [unquote(Schema.option_typespec(:boolean, except: [:default], if_empty: :fetch))]
         ) :: boolean() | term()
   def fetch_env_as_boolean!(varname, opts \\ []) do
     fetch_env_as!(varname, :boolean, opts)
@@ -2257,7 +2423,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:integer, except: [:default])}
+  #{Schema.docs(:integer, except: [:default], if_empty: :fetch!)}
 
   Failure to parse the value of the environment variable will result in an exception.
 
@@ -2287,7 +2453,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_integer!(
           String.t(),
-          [unquote(Schema.option_typespec(:integer, except: [:default]))]
+          [unquote(Schema.option_typespec(:integer, except: [:default], if_empty: :fetch))]
         ) :: integer()
   def fetch_env_as_integer!(varname, opts \\ []) do
     fetch_env_as!(varname, :integer, opts)
@@ -2301,7 +2467,7 @@ defmodule Enviable do
 
     ### Options
 
-    #{Schema.docs(:decimal)}
+    #{Schema.docs(:decimal, if_empty: :get)}
 
     The `default` may be passed _either_ as a `t:Decimal.t/0`, `t:float/0`, `t:integer/0`,
     or `t:binary/0` value, _or_ in options as `default: value` — not both.
@@ -2359,7 +2525,7 @@ defmodule Enviable do
             | float()
             | integer()
             | String.t()
-            | [unquote(Schema.option_typespec(:decimal))]
+            | [unquote(Schema.option_typespec(:decimal, if_empty: :get))]
           ) :: Decimal.t() | nil
     def get_env_as_decimal(varname, opts \\ [])
 
@@ -2454,7 +2620,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:json, except: [:default])}
+  #{Schema.docs(:json, except: [:default], if_empty: :fetch!)}
 
   ### Examples
 
@@ -2475,7 +2641,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_json!(
           String.t(),
-          [unquote(Schema.option_typespec(:json, except: [:default]))]
+          [unquote(Schema.option_typespec(:json, except: [:default], if_empty: :fetch))]
         ) :: Conversion.json()
   def fetch_env_as_json!(varname, opts \\ []) do
     fetch_env_as!(varname, :json, opts)
@@ -2484,7 +2650,7 @@ defmodule Enviable do
   module_options = """
   ### Options
 
-  #{Schema.docs(:module, except: [:default])}
+  #{Schema.docs(:module, except: [:default], if_empty: :fetch!)}
   """
 
   @doc """
@@ -2514,7 +2680,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_module!(
           String.t(),
-          [unquote(Schema.option_typespec(:module, except: [:default]))]
+          [unquote(Schema.option_typespec(:module, except: [:default], if_empty: :fetch))]
         ) :: module()
   def fetch_env_as_module!(varname, opts \\ []) do
     fetch_env_as!(varname, :module, opts)
@@ -2548,7 +2714,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_safe_module!(
           String.t(),
-          [unquote(Schema.option_typespec(:safe_module, except: [:default]))]
+          [unquote(Schema.option_typespec(:safe_module, except: [:default], if_empty: :fetch))]
         ) :: module()
   def fetch_env_as_safe_module!(varname, opts \\ []) do
     fetch_env_as!(varname, :safe_module, opts)
@@ -2582,7 +2748,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:pem, except: [:default])}
+  #{Schema.docs(:pem, except: [:default], if_empty: :fetch!)}
 
   ### Examples
 
@@ -2599,7 +2765,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_pem!(
           String.t(),
-          [unquote(Schema.option_typespec(:pem))]
+          [unquote(Schema.option_typespec(:pem, if_empty: :fetch))]
         ) :: Conversion.pem()
   def fetch_env_as_pem!(varname, opts \\ []) do
     fetch_env_as!(varname, :pem, opts)
@@ -2675,7 +2841,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:base16, as: :encoded, except: [:default])}
+  #{Schema.docs(:base16, as: :encoded, except: [:default], if_empty: :fetch!)}
 
   ### Examples
 
@@ -2701,7 +2867,11 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_base16!(
           String.t(),
-          [unquote(Schema.option_typespec(:base16, as: :encoded, except: [:default]))]
+          [
+            unquote(
+              Schema.option_typespec(:base16, as: :encoded, except: [:default], if_empty: :fetch)
+            )
+          ]
         ) :: term()
   def fetch_env_as_base16!(varname, opts \\ []) do
     {type, opts} =
@@ -2719,7 +2889,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:base32, as: :encoded, except: [:default])}
+  #{Schema.docs(:base32, as: :encoded, except: [:default], if_empty: :fetch!)}
 
   ### Examples
 
@@ -2745,7 +2915,11 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_base32!(
           String.t(),
-          [unquote(Schema.option_typespec(:base32, as: :encoded, except: [:default]))]
+          [
+            unquote(
+              Schema.option_typespec(:base32, as: :encoded, except: [:default], if_empty: :fetch)
+            )
+          ]
         ) :: term()
   def fetch_env_as_base32!(varname, opts \\ []) do
     {type, opts} =
@@ -2763,7 +2937,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:hex32, as: :encoded, except: [:default])}
+  #{Schema.docs(:hex32, as: :encoded, except: [:default], if_empty: :fetch!)}
 
   ### Examples
 
@@ -2789,7 +2963,11 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_hex32!(
           String.t(),
-          [unquote(Schema.option_typespec(:hex32, as: :encoded, except: [:default]))]
+          [
+            unquote(
+              Schema.option_typespec(:hex32, as: :encoded, except: [:default], if_empty: :fetch)
+            )
+          ]
         ) :: term()
   def fetch_env_as_hex32!(varname, opts \\ []) do
     {type, opts} =
@@ -2807,7 +2985,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:base64, as: :encoded, except: [:default])}
+  #{Schema.docs(:base64, as: :encoded, except: [:default], if_empty: :fetch!)}
 
   ### Examples
 
@@ -2833,7 +3011,11 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_base64!(
           String.t(),
-          [unquote(Schema.option_typespec(:base64, as: :encoded, except: [:default]))]
+          [
+            unquote(
+              Schema.option_typespec(:base64, as: :encoded, except: [:default], if_empty: :fetch)
+            )
+          ]
         ) :: term()
   def fetch_env_as_base64!(varname, opts \\ []) do
     {type, opts} =
@@ -2851,7 +3033,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:url_base64, as: :encoded, except: [:default])}
+  #{Schema.docs(:url_base64, as: :encoded, except: [:default], if_empty: :fetch!)}
 
   ### Examples
 
@@ -2877,7 +3059,15 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_url_base64!(
           String.t(),
-          [unquote(Schema.option_typespec(:url_base64, as: :encoded, except: [:default]))]
+          [
+            unquote(
+              Schema.option_typespec(:url_base64,
+                as: :encoded,
+                except: [:default],
+                if_empty: :fetch
+              )
+            )
+          ]
         ) :: term()
   def fetch_env_as_url_base64!(varname, opts \\ []) do
     {type, opts} =
@@ -2894,7 +3084,7 @@ defmodule Enviable do
 
   ## Options
 
-  #{Schema.docs(:list, as: :list, except: [:default])}
+  #{Schema.docs(:list, as: :list, except: [:default], if_empty: :fetch!)}
 
   ### Examples
 
@@ -2916,7 +3106,11 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec fetch_env_as_list!(
           String.t(),
-          [unquote(Schema.option_typespec(:list, as: :list, except: [:default]))]
+          [
+            unquote(
+              Schema.option_typespec(:list, as: :list, except: [:default], if_empty: :fetch)
+            )
+          ]
         ) :: list()
   def fetch_env_as_list!(varname, opts \\ []) do
     {type, opts} =
@@ -2965,7 +3159,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:timeout)}
+  #{Schema.docs(:timeout, if_empty: :get)}
 
   ### Examples
 
@@ -2996,7 +3190,7 @@ defmodule Enviable do
           | String.t()
           | Duration.t()
           | [
-              unquote(Schema.option_typespec(:timeout))
+              unquote(Schema.option_typespec(:timeout, if_empty: :get))
               | {Conversion.timeout_unit(), non_neg_integer()}
             ]
         ) :: timeout()
@@ -3083,7 +3277,7 @@ defmodule Enviable do
 
   ### Options
 
-  #{Schema.docs(:duration)}
+  #{Schema.docs(:duration, if_empty: :get)}
 
   ### Examples
 
@@ -3103,7 +3297,7 @@ defmodule Enviable do
   @doc group: "Conversion"
   @spec get_env_as_duration(
           String.t(),
-          String.t() | Duration.t() | [unquote(Schema.option_typespec(:duration))]
+          String.t() | Duration.t() | [unquote(Schema.option_typespec(:duration, if_empty: :get))]
         ) :: Duration.t()
   def get_env_as_duration(varname, opts \\ [])
 
@@ -3209,6 +3403,24 @@ defmodule Enviable do
 
   See `Enviable.Codex.fetch_env!/1`.
 
+  ### Options
+
+  - `:or_raise` (`t:String.t/0`): a message used to raise an exception instead of
+    `System.EnvError` when the variable is unset.
+
+  - `:if_empty`: how an empty variable value (`""`) is handled. When not provided, `""` is
+    returned.
+
+    - `if_empty: String.t()` replaces the empty value with the provided value
+
+    - `if_empty: Enviable.Value.t()` replaces the empty value with the provided value if
+      the value is set, and is treated as `:error` if it is unset
+
+    - `if_empty: :error` raises an exception as if the variable were unset, using the
+      `:or_raise` message if present
+
+    - `if_empty: {:error, message}` raises an exception with `message`
+
   ### Examples
 
   ```elixir
@@ -3221,10 +3433,21 @@ defmodule Enviable do
   iex> put_env("PORT", "4000")
   iex> fetch_env!("PORT")
   "4000"
+
+  iex> put_env("PORT", "")
+  iex> fetch_env!("PORT", if_empty: "4000")
+  "4000"
+
+  iex> put_env("PORT", "")
+  iex> fetch_env!("PORT", if_empty: :error, or_raise: "PORT is required")
+  ** (RuntimeError) PORT is required
   ```
   """
   @doc group: "Env"
-  @spec fetch_env!(String.t() | Value.t(), [{:or_raise, String.t()}]) :: String.t()
+  @spec fetch_env!(String.t() | Value.t(), [
+          {:or_raise, String.t()}
+          | {:if_empty, String.t() | Value.t() | :error | {:error, String.t()}}
+        ]) :: String.t()
   def fetch_env!(var, opts \\ []) do
     Value.__unwrap__(Codex.fetch_env!(var, opts))
   end
@@ -3250,6 +3473,22 @@ defmodule Enviable do
 
   See `Enviable.Codex.get_env/2`.
 
+  ### Options
+
+  The `default` may instead be given as keyword options:
+
+  - `:default` (`t:String.t/0`, `t:Enviable.Value.t/0`, or `nil`): the value to return
+    when the variable is unset.
+
+  - `:if_empty`: how an empty variable value (`""`) is handled. When not provided, `""` is
+    returned.
+
+    - `if_empty: :default` treats the `""` value as unset (`nil`), using `:default`
+
+    - `if_empty: :raise` raises `System.EnvError`
+
+    - `if_empty: {:raise, message}` raises an exception with `message`
+
   ### Examples
 
   ```elixir
@@ -3264,10 +3503,23 @@ defmodule Enviable do
   "4000"
   iex> get_env("PORT", "4001")
   "4000"
+
+  iex> put_env("PORT", "")
+  iex> get_env("PORT", "4001")
+  ""
+  iex> get_env("PORT", default: "4001", if_empty: :default)
+  "4001"
+  iex> get_env("PORT", if_empty: :default)
+  nil
   ```
   """
   @doc group: "Env"
-  @spec get_env(String.t() | Value.t(), default) :: String.t() | default
+  @spec get_env(
+          String.t() | Value.t(),
+          default
+          | [{:default, default} | {:if_empty, :default | :raise | {:raise, String.t()}}]
+        ) ::
+          String.t() | default
         when default: String.t() | nil | Value.t()
   def get_env(var, default \\ nil) do
     Value.__unwrap__(Codex.get_env(var, default))
@@ -3319,4 +3571,31 @@ defmodule Enviable do
   @doc group: "Env"
   @spec put_env(Enumerable.t() | Value.t()) :: :ok
   defdelegate put_env(var_map), to: Codex
+
+  defp split_if_empty(opts) do
+    if Keyword.keyword?(opts) do
+      Keyword.split(opts, [:if_empty])
+    else
+      {[], opts}
+    end
+  end
+
+  defp get_empty_opts([if_empty: :raise], opts) do
+    case Keyword.fetch(opts, :or_raise) do
+      {:ok, message} when is_binary(message) -> [if_empty: {:raise, message}]
+      _ -> [if_empty: :raise]
+    end
+  end
+
+  defp get_empty_opts(empty_opts, _opts), do: empty_opts
+
+  defp fetch_value(varname) do
+    case Codex.fetch_env(varname) do
+      {:ok, value} -> value
+      :error -> %Value{name: env_name(varname), value: nil}
+    end
+  end
+
+  defp env_name(%Value{name: name}), do: name
+  defp env_name(name), do: name
 end

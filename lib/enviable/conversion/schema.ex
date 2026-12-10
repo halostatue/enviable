@@ -567,6 +567,66 @@ defmodule Enviable.Conversion.Schema do
 
   @schemas Map.new(@documented, fn {type, entries} -> {type, NimbleOptions.new!(entries)} end)
 
+  # `:if_empty` is a retrieval option for the classic Enviable `get_env_as*` and
+  # `fetch_env_as*` functions. It is applied before conversion and is not part of any
+  # conversion schema; it is added to documentation and typespecs on request.
+  @get_if_empty_spec quote(do: :default | :raise | {:raise, String.t()})
+  @fetch_bang_if_empty_spec quote(
+                              do: String.t() | Enviable.Value.t() | :error | {:error, String.t()}
+                            )
+  @fetch_if_empty_spec quote(do: String.t() | Enviable.Value.t() | :error)
+
+  @if_empty %{
+    get: [
+      type: :any,
+      type_doc: "`:default`, `:raise`, or `{:raise, message}`",
+      type_spec: @get_if_empty_spec,
+      doc: """
+      How an empty variable value (`""`) is handled. When not provided, `""` is converted.
+
+        - `if_empty: :default` treats the `""` value as unset (`nil`), using `:default`
+
+        - `if_empty: :raise` raises an exception as if the variable were unset, using the
+          `:or_raise` message if present
+
+        - `if_empty: {:raise, message}` raises an exception with `message`
+      """
+    ],
+    fetch: [
+      type: :any,
+      type_doc: "`t:String.t/0`, `t:Enviable.Value.t/0`, or `:error`",
+      type_spec: @fetch_if_empty_spec,
+      doc: """
+      How an empty variable value (`""`) is handled. When not provided, `""` is converted.
+
+        - `if_empty: String.t()` replaces the empty value with the provided value
+
+        - `if_empty: Enviable.Value.t()` replaces the empty value with the provided value
+          if it is set, and returns `:error` if it is unset
+
+        - `if_empty: :error` returns `:error`
+      """
+    ],
+    fetch!: [
+      type: :any,
+      type_doc: "`t:String.t/0`, `t:Enviable.Value.t/0`, `:error`, or `{:error, message}`",
+      type_spec: @fetch_bang_if_empty_spec,
+      doc: """
+      How an empty variable value (`""`) is handled. When not provided, `""` is converted.
+
+        - `if_empty: String.t()` replaces the empty value with the provided value
+
+        - `if_empty: Enviable.Value.t()` replaces the empty value with the provided value
+          if it is set, and raises as for `:error` if it is unset
+
+        - `if_empty: :error` raises an exception as if the variable were unset, using the
+          `:or_raise` message if present
+
+        - `if_empty: {:error, message}` raises an exception with `message`
+      """
+    ]
+  }
+
   # These functions are called only while compiling other modules (module attributes,
   # `@doc` interpolation, and `@spec`/`@type` unquoting), so they are never executed under
   # test coverage.
@@ -588,6 +648,8 @@ defmodule Enviable.Conversion.Schema do
   # Options:
   # - `:except`: option keys to leave out of the documentation.
   # - `:as`: adds documentation for the wrapper `:as` option (`:list` or `:encoded`).
+  # - `:if_empty`: adds documentation for the `:if_empty` retrieval option (`:get`,
+  #   `:fetch`, or `:fetch!`).
   @spec docs(atom(), keyword()) :: String.t()
   def docs(type, opts \\ []) do
     except = Keyword.get(opts, :except, [])
@@ -600,7 +662,7 @@ defmodule Enviable.Conversion.Schema do
       end
 
     entries = Map.get(@encoded_default, type, []) ++ Map.fetch!(@documented, type)
-    entries = Keyword.drop(as ++ entries, except)
+    entries = Keyword.drop(as ++ entries, except) ++ if_empty_entry(opts)
 
     case entries do
       [] -> "This conversion has no options."
@@ -618,16 +680,24 @@ defmodule Enviable.Conversion.Schema do
   # - `:except`: option keys to leave out.
   # - `:as`: adds the wrapper `:as` option (`:list` or `:encoded`), the `:default` for
   #   encoded conversions, and `{atom(), term()}` for options of the `:as` type.
+  # - `:if_empty`: adds the `:if_empty` retrieval option (`:get`, `:fetch`, or
+  #   `:fetch!`).
   @spec option_typespec(atom(), keyword()) :: Macro.t()
   def option_typespec(type, opts \\ []) do
     except = Keyword.get(opts, :except, [])
     entries = Map.fetch!(@documented, type)
-    entries = if only = opts[:only], do: Keyword.take(entries, only), else: entries
+
+    entries =
+      if only = opts[:only] do
+        Keyword.take(entries, only)
+      else
+        entries
+      end
+
+    entries = Keyword.drop(entries, except) ++ if_empty_entry(opts)
 
     specs =
-      entries
-      |> Keyword.drop(except)
-      |> Enum.map(fn {key, spec} -> {key, Keyword.fetch!(spec, :type_spec)} end)
+      Enum.map(entries, fn {key, spec} -> {key, Keyword.fetch!(spec, :type_spec)} end)
 
     specs =
       case Keyword.get(opts, :as) do
@@ -646,6 +716,13 @@ defmodule Enviable.Conversion.Schema do
       end
 
     TypeSpec.union(specs)
+  end
+
+  defp if_empty_entry(opts) do
+    case Keyword.get(opts, :if_empty) do
+      nil -> []
+      family -> [if_empty: Map.fetch!(@if_empty, family)]
+    end
   end
 
   # Returns the compiled schema for a single conversion layer.

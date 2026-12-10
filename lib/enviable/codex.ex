@@ -100,6 +100,54 @@ defmodule Enviable.Codex do
 
   @paranoid Application.compile_env(:enviable, :paranoid, false)
 
+  @typedoc """
+  How a "get" function (`get_env/2`, `get_env_once/2`, `get_env_map/3`, `default/3`)
+  handles a variable that is set to an empty string (`""`).
+
+  - `:default`: the empty value is treated as unset and the default is applied. With
+    no default, the result is unset.
+
+  - `:raise`: raises as if the variable were required and unset (`System.EnvError`, or
+    `Enviable.EnvMapError` for environment maps).
+
+  - `{:raise, message}`: raises a `RuntimeError` with `message`.
+
+  When `:if_empty` is not provided, `""` is returned as is.
+  """
+  @typedoc since: "3.2.0"
+  @type get_if_empty :: :default | :raise | {:raise, String.t()}
+
+  @typedoc """
+  How a "fetch" function (`fetch_env!/2`, `fetch_env_once!/2`, `fetch_env_map!/3`)
+  handles a variable that is set to an empty string (`""`).
+
+  - `t:String.t/0`: the empty value is replaced with this string.
+
+  - `t:Value.t/0`: the empty value is replaced with the Value's inner value. An `unset?/1`
+    Value behaves like `:error`.
+
+  - `:error`: raises as if the variable were unset: the `:or_raise` message if provided,
+    otherwise `System.EnvError` (`Enviable.EnvMapError` for `fetch_env_map!/3`).
+
+  - `{:error, message}`: raises a `RuntimeError` with `message`.
+
+  When `:if_empty` is not provided, `""` is returned as is.
+  """
+  @typedoc since: "3.2.0"
+  @type fetch_if_empty :: String.t() | Value.t() | :error | {:error, String.t()}
+
+  @typedoc """
+  Options for the keyword forms of `get_env/2`, `get_env_once/2`, and `get_env_map/3`.
+  """
+  @typedoc since: "3.2.0"
+  @type get_option :: {:default, nil | String.t() | Value.t()} | {:if_empty, get_if_empty()}
+
+  @typedoc """
+  Options for `fetch_env!/2`, `fetch_env_once!/2`, and `fetch_env_map!/3`.
+  """
+  @typedoc since: "3.2.0"
+  @type fetch_option :: {:or_raise, String.t()} | {:if_empty, fetch_if_empty()}
+
   @doc """
   Converts an environment variable value to the target `type` or a default value if the
   variable is unset. If no `default` is provided, `nil` is returned (unless converting to
@@ -147,6 +195,13 @@ defmodule Enviable.Codex do
   ```console
   $ FOO= elixir -e 'IO.inspect([foo: System.get_env("FOO"), bar: System.get_env("BAR")])'
   [foo: "", bar: nil]
+  ```
+
+  To treat an empty variable as unset before conversion, use `default/3` with
+  `if_empty: :default`. The following returns `4000` when `PORT` is unset or empty.
+
+  ```elixir
+  get_env("PORT") |> default(nil, if_empty: :default) |> as_integer(default: 4000)
   ```
 
   ### Examples
@@ -1376,6 +1431,25 @@ defmodule Enviable.Codex do
   defdelegate unset?(value), to: Value
 
   @doc """
+  Returns `true` if the `t:Value.t/0` is set to an empty string (`""`). An unset Value is
+  not empty.
+
+  ### Examples
+
+  ```elixir
+  iex> put_env("PORT", "")
+  iex> get_env("PORT") |> Enviable.Codex.empty?()
+  true
+  iex> get_env("UNSET") |> Enviable.Codex.empty?()
+  false
+  ```
+  """
+  @doc since: "3.2.0"
+  @doc group: "Env"
+  @spec empty?(Value.t()) :: boolean()
+  defdelegate empty?(value), to: Value
+
+  @doc """
   Returns `true` if the `t:Value.t/0` is secure (its inner value is set and wrapped by
   a closure).
 
@@ -1538,6 +1612,13 @@ defmodule Enviable.Codex do
   found. Same as `get_env/1` but raises instead of returning an `t:Value.t/0` which is
   `unset?/1`.
 
+  ### Options
+
+  - `:or_raise`: a message used to raise a `RuntimeError` instead of `System.EnvError`
+    when the variable is unset.
+  - `:if_empty`: how to handle a variable set to `""`. See `t:fetch_if_empty/0`.
+    `:error` (or an unset fallback Value) raises exactly as an unset variable would.
+
   ### Examples
 
   ```elixir
@@ -1555,26 +1636,48 @@ defmodule Enviable.Codex do
   "4000"
   iex> fetch_env!(%Enviable.Value{name: "PORT", value: nil}) |> to_string()
   "4000"
+
+  iex> put_env("PORT", "")
+  iex> fetch_env!("PORT") |> to_string()
+  ""
+  iex> fetch_env!("PORT", if_empty: "4000") |> to_string()
+  "4000"
+
+  iex> put_env("PORT", "")
+  iex> fetch_env!("PORT", if_empty: :error)
+  ** (System.EnvError) could not fetch environment variable "PORT" because it is not set
+
+  iex> put_env("PORT", "")
+  iex> fetch_env!("PORT", if_empty: :error, or_raise: "PORT is required")
+  ** (RuntimeError) PORT is required
+
+  iex> put_env("PORT", "")
+  iex> fetch_env!("PORT", if_empty: {:error, "PORT must not be empty"})
+  ** (RuntimeError) PORT must not be empty
+
+  iex> put_env("PORT", "")
+  iex> fetch_env!("PORT", if_empty: get_env("UNSET"))
+  ** (System.EnvError) could not fetch environment variable "PORT" because it is not set
   ```
   """
   @doc since: "3.0.0"
   @doc group: "Env"
-  @spec fetch_env!(String.t() | Value.t(), [{:or_raise, String.t()}]) :: Value.t()
+  @spec fetch_env!(String.t() | Value.t(), [fetch_option()]) :: Value.t()
   def fetch_env!(name, opts \\ [])
 
   def fetch_env!(%Value{name: name}, opts), do: fetch_env!(name, opts)
 
   def fetch_env!(name, opts) do
+    if_empty = fetch_if_empty!(name, :env, opts)
+
     case System.fetch_env(name) do
       {:ok, value} ->
-        secure_if_paranoid(name, value, :env)
+        name
+        |> secure_if_paranoid(value, :env)
+        |> fetch_empty!(if_empty, opts)
 
       :error ->
-        if message = Keyword.get(opts, :or_raise) do
-          raise message
-        end
-
-        raise System.EnvError, env: name
+        raise_unset!(name, :env, opts)
     end
   end
 
@@ -1651,19 +1754,46 @@ defmodule Enviable.Codex do
   "4000"
   iex> fetch_env_once("PORT")
   :error
+
+  iex> put_env("PORT", "")
+  iex> fetch_env_once!("PORT", if_empty: "4000") |> to_string()
+  "4000"
+
+  iex> put_env("PORT", "")
+  iex> fetch_env_once!("PORT", if_empty: :error)
+  ** (System.EnvError) could not fetch environment variable "PORT" because it is not set
   ```
+
+  Accepts the same options as `fetch_env!/2`.
+
+  > #### `:if_empty` {: .error}
+  >
+  > If the `:if_empty` option is used with `:error` or `{:error, message}`, the
+  > environment variable is erased _before_ the exception is raised, so a rejected empty
+  > value does not remain in the environment.
   """
   @doc since: "3.0.0"
   @doc group: "Env"
-  @spec fetch_env_once!(String.t() | Value.t(), [{:or_raise, String.t()}]) :: Value.t()
+  @spec fetch_env_once!(String.t() | Value.t(), [fetch_option()]) :: Value.t()
   def fetch_env_once!(name, opts \\ [])
 
   def fetch_env_once!(%Value{name: name}, opts), do: fetch_env_once!(name, opts)
 
   def fetch_env_once!(name, opts) do
-    value = fetch_env!(name, opts)
-    delete_env(name)
-    secure(value)
+    if_empty = fetch_if_empty!(name, :env, opts)
+
+    case System.fetch_env(name) do
+      {:ok, value} ->
+        delete_env(name)
+
+        %Value{name: name, value: value, source: :env}
+        |> secure()
+        |> fetch_empty!(if_empty, opts)
+        |> secure()
+
+      :error ->
+        raise_unset!(name, :env, opts)
+    end
   end
 
   @doc """
@@ -1685,10 +1815,18 @@ defmodule Enviable.Codex do
   default (its inner value is used). When both a `t:Value.t/0` name and `default` are
   provided, the `default` takes precedence.
 
+  ### Keyword Options
+
+  - `:default` (`t:Enviable.Value.t/0` or `t:String.t/0`) - the default value, used when
+    `:if_empty` is present.
+
+  - `:if_empty` (`t:get_if_empty/0`) - how `get_env` handles empty values (`""`); prefer
+    `default/3` in most cases.
+
   ### Examples
 
   ```elixir
-  iex> get_env("PORT") |> Enviable.Codex.unset?()
+  iex> get_env("PORT") |> unset?()
   true
 
   iex> get_env("PORT", "4000") |> to_string()
@@ -1705,12 +1843,42 @@ defmodule Enviable.Codex do
   iex> put_env("PORT", "4002")
   iex> get_env(value, "4001") |> to_string()
   "4002"
+
+  iex> put_env("PORT", "")
+  iex> get_env("PORT", "4000") |> to_string()
+  ""
+  iex> get_env("PORT", default: "4000") |> to_string()
+  ""
+  iex> get_env("PORT", default: "4000", if_empty: :default) |> to_string()
+  "4000"
+  iex> get_env("PORT", if_empty: :default) |> unset?()
+  true
+
+  iex> put_env("PORT", "")
+  iex> get_env("PORT", if_empty: :raise)
+  ** (System.EnvError) could not fetch environment variable "PORT" because it is not set
+
+  iex> put_env("PORT", "")
+  iex> get_env("PORT", if_empty: {:raise, "PORT must not be empty"})
+  ** (RuntimeError) PORT must not be empty
+
+  iex> get_env("PORT", if_empty: true)
+  ** (Enviable.OptionError) invalid options for environment variable "PORT": invalid `:if_empty` value (expected :default, :raise, or {:raise, message})
   ```
   """
   @doc since: "3.0.0"
   @doc group: "Env"
-  @spec get_env(String.t() | Value.t(), nil | String.t() | Value.t()) :: Value.t()
+  @spec get_env(String.t() | Value.t(), nil | String.t() | Value.t() | [get_option()]) ::
+          Value.t()
   def get_env(name_or_value, default \\ nil)
+
+  def get_env(name_or_value, opts) when is_list(opts) do
+    {default, empty_opts} = get_options!(name_or_value, :env, opts)
+
+    name_or_value
+    |> get_env(default)
+    |> default(default, empty_opts)
+  end
 
   def get_env(name_or_value, %Value{} = default) do
     value = get_env(name_or_value, nil)
@@ -1735,6 +1903,78 @@ defmodule Enviable.Codex do
   end
 
   @doc """
+  Applies a default to a `t:Value.t/0`, typically in a pipeline after `get_env/1`,
+  `get_env_map/2`, or `fetch_env!/1`.
+
+  If `value` is unset, the result becomes `default` as a `t:Enviable.Value.t/0`. If
+  `:if_empty` is provided, `default` is also used if the result is empty (`""`).
+
+  ### Options
+
+  - `:if_empty` (`t:get_if_empty/0`): how an empty (`""`) `value` is handled.
+
+    - `if_empty: :default` replaces the empty value with `default`, as for an unset
+      value. If `default` is `nil` or an unset Value, the result is unset, so a later
+      conversion `:default` applies.
+
+    - `if_empty: :raise` raises an exception as if the variable were unset
+
+    - `if_empty: {:raise, message}` raises an exception with `message`.
+
+  The result is secure if `value` or `default` is secure, or if `:paranoid` is enabled.
+
+  ### Examples
+
+  ```elixir
+  iex> get_env("PORT") |> default("4000") |> as_integer()
+  4000
+
+  iex> put_env("PORT", "")
+  iex> get_env("PORT") |> default("4000") |> to_string()
+  ""
+  iex> get_env("PORT") |> default("4000", if_empty: :default) |> as_integer()
+  4000
+  iex> get_env("PORT") |> default(nil, if_empty: :default) |> as_integer(default: 4001)
+  4001
+  iex> get_env("PORT") |> default(get_env("UNSET"), if_empty: :default) |> unset?()
+  true
+  iex> fetch_env!("PORT") |> default("4000", if_empty: :default) |> as_integer()
+  4000
+
+  iex> put_env("PORT", "")
+  iex> get_env("PORT") |> default("4000", if_empty: :raise)
+  ** (System.EnvError) could not fetch environment variable "PORT" because it is not set
+
+  iex> put_env("PORT", "")
+  iex> get_env("PORT") |> default("4000", if_empty: {:raise, "PORT must not be empty"})
+  ** (RuntimeError) PORT must not be empty
+
+  iex> put_env("PORT", "4002")
+  iex> get_env("PORT") |> default("4000", if_empty: :default) |> as_integer()
+  4002
+
+  iex> get_env_map(%{"PORT" => ""}, "PORT") |> default("4000", if_empty: :raise)
+  ** (Enviable.EnvMapError) could not fetch environment map variable "PORT" because it is not set
+  ```
+  """
+  @doc since: "3.2.0"
+  @doc group: "Env"
+  @spec default(Value.t(), nil | String.t() | Value.t(), [{:if_empty, get_if_empty()}]) ::
+          Value.t()
+  def default(value, default, opts \\ [])
+
+  def default(%Value{} = value, default, opts)
+      when is_nil(default) or is_binary(default) or is_struct(default, Value) do
+    if_empty = get_if_empty!(value.name, value.source, opts, [:if_empty])
+
+    cond do
+      unset?(value) -> replace_inner(value, default)
+      if_empty != :none and empty?(value) -> get_empty!(value, default, if_empty)
+      true -> value
+    end
+  end
+
+  @doc """
   Returns the `t:Value.t/0` of the given environment variable. The environment variable
   is erased after retrieval.
 
@@ -1750,17 +1990,48 @@ defmodule Enviable.Codex do
   iex> fetch_env("PORT")
   :error
 
-  iex> get_env_once("PORT") |> Enviable.Codex.unset?()
+  iex> get_env_once("PORT") |> unset?()
   true
 
   iex> get_env_once("PORT", "4001") |> to_string()
   "4001"
+
+  iex> put_env("PORT", "")
+  iex> get_env_once("PORT", default: "4001", if_empty: :default) |> to_string()
+  "4001"
+  iex> fetch_env("PORT")
+  :error
+
+  iex> put_env("PORT", "")
+  iex> get_env_once("PORT", if_empty: :raise)
+  ** (System.EnvError) could not fetch environment variable "PORT" because it is not set
   ```
+
+  Accepts the same keyword options as `get_env/2` (`:default` and `:if_empty`).
+
+  > #### `:if_empty` {: .error}
+  >
+  > If the `:if_empty` option is used with `:raise` or `{:raise, message}`, the
+  > environment variable is erased _before_ the exception is raised, so a rejected empty
+  > value does not remain in the environment.
   """
   @doc since: "3.0.0"
   @doc group: "Env"
-  @spec get_env_once(String.t() | Value.t(), nil | String.t() | Value.t()) :: Value.t()
-  def get_env_once(name_or_value, default \\ nil) do
+  @spec get_env_once(String.t() | Value.t(), nil | String.t() | Value.t() | [get_option()]) ::
+          Value.t()
+  def get_env_once(name_or_value, default \\ nil)
+
+  def get_env_once(name_or_value, opts) when is_list(opts) do
+    {default, empty_opts} = get_options!(name_or_value, :env, opts)
+    value = get_env(name_or_value, default)
+    delete_env(value)
+
+    value
+    |> default(default, empty_opts)
+    |> secure()
+  end
+
+  def get_env_once(name_or_value, default) do
     value = get_env(name_or_value, default)
     delete_env(value)
     secure(value)
@@ -1954,26 +2225,35 @@ defmodule Enviable.Codex do
   iex> name = %Enviable.Value{name: "PORT", value: nil}
   iex> fetch_env_map!(%{"PORT" => "4000"}, name) |> to_string()
   "4000"
+
+  iex> fetch_env_map!(%{"PORT" => ""}, "PORT", if_empty: "4000") |> to_string()
+  "4000"
+
+  iex> fetch_env_map!(%{"PORT" => ""}, "PORT", if_empty: :error)
+  ** (Enviable.EnvMapError) could not fetch environment map variable "PORT" because it is not set
   ```
+
+  Accepts the same options as `fetch_env!/2`. With `:if_empty`, `:error` raises
+  `Enviable.EnvMapError` (or the `:or_raise` message).
   """
   @doc since: "3.0.0"
   @doc group: "EnvMap"
-  @spec fetch_env_map!(Value.env_map(), String.t() | Value.t(), [{:or_raise, String.t()}]) ::
+  @spec fetch_env_map!(Value.env_map(), String.t() | Value.t(), [fetch_option()]) ::
           Value.t()
   def fetch_env_map!(map, name, opts \\ [])
   def fetch_env_map!(map, %Value{name: name}, opts), do: fetch_env_map!(map, name, opts)
 
   def fetch_env_map!(map, name, opts) when is_binary(name) do
+    if_empty = fetch_if_empty!(name, :map, opts)
+
     case Map.fetch(map, name) do
       {:ok, value} ->
-        secure_if_paranoid(name, value, :map)
+        name
+        |> secure_if_paranoid(value, :map)
+        |> fetch_empty!(if_empty, opts)
 
       :error ->
-        if message = Keyword.get(opts, :or_raise) do
-          raise message
-        end
-
-        raise Enviable.EnvMapError, env: name
+        raise_unset!(name, :map, opts)
     end
   end
 
@@ -1993,7 +2273,7 @@ defmodule Enviable.Codex do
   #Enviable.Value<name: "PORT", source: :map, ...>
   iex> to_string(value)
   "4000"
-  iex> get_env_map(env, "UNSET") |> Enviable.Codex.unset?()
+  iex> get_env_map(env, "UNSET") |> unset?()
   true
   iex> get_env_map(env, "UNSET", "default") |> to_string()
   "default"
@@ -2008,13 +2288,34 @@ defmodule Enviable.Codex do
   "explicit"
   iex> get_env_map(env, %Enviable.Value{name: "PORT", value: "fallback"}) |> to_string()
   "4000"
+
+  iex> env = %{"PORT" => ""}
+  iex> get_env_map(env, "PORT", default: "4000", if_empty: :default) |> to_string()
+  "4000"
+
+  iex> get_env_map(%{"PORT" => ""}, "PORT", if_empty: :raise)
+  ** (Enviable.EnvMapError) could not fetch environment map variable "PORT" because it is not set
   ```
+
+  The keyword options from `get_env/2` (`:default` and `:if_empty`) are accepted. With
+  `:if_empty`, `:raise` raises `Enviable.EnvMapError`.
   """
   @doc since: "3.0.0"
   @doc group: "EnvMap"
-  @spec get_env_map(Value.env_map(), String.t() | Value.t(), nil | String.t() | Value.t()) ::
-          Value.t()
+  @spec get_env_map(
+          Value.env_map(),
+          String.t() | Value.t(),
+          nil | String.t() | Value.t() | [get_option()]
+        ) :: Value.t()
   def get_env_map(map, name_or_value, default \\ nil)
+
+  def get_env_map(map, name_or_value, opts) when is_list(opts) do
+    {default, empty_opts} = get_options!(name_or_value, :map, opts)
+
+    map
+    |> get_env_map(name_or_value, default)
+    |> default(default, empty_opts)
+  end
 
   def get_env_map(map, name_or_value, %Value{} = default) do
     value = %{get_env_map(map, name_or_value, nil) | source: :map}
@@ -2066,6 +2367,172 @@ defmodule Enviable.Codex do
       {k, nil} -> {k, nil}
       {k, v} -> {k, fn -> v end}
     end)
+  end
+
+  @doc false
+  # Applies a fetch-family `:if_empty` option to a set Value for Enviable.fetch_env_as/3.
+  # Returns `{:ok, value}`, `:unset` (treat as unset), or `{:raise, message}`.
+  @spec __fetch_if_empty__(Value.t(), keyword()) ::
+          {:ok, Value.t()} | :unset | {:raise, String.t()}
+  def __fetch_if_empty__(%Value{} = value, opts) do
+    value
+    |> fetch_if_empty!(value.source, opts, :non_bang)
+    |> then(&apply_fetch_empty(value, &1))
+  end
+
+  @get_if_empty_reason "invalid `:if_empty` value (expected :default, :raise, or {:raise, message})"
+  @fetch_if_empty_reason "invalid `:if_empty` value (expected a string, Value, :error, or {:error, message})"
+
+  @fetch_if_empty_reason_non_bang "invalid `:if_empty` value (expected a string, Value, or :error)"
+
+  # Validates the keyword options for get_env/2, get_env_once/2, and get_env_map/3.
+  # Returns the effective default and the options for default/3.
+  defp get_options!(name_or_value, source, opts) do
+    name = env_name(name_or_value)
+    _ = get_if_empty!(name, source, opts, [:default, :if_empty])
+
+    default =
+      case Keyword.fetch(opts, :default) do
+        {:ok, default} when is_nil(default) or is_binary(default) or is_struct(default, Value) ->
+          default
+
+        {:ok, _default} ->
+          option_error!(
+            name,
+            source,
+            :default,
+            "invalid `:default` value (expected nil, a string, or Value)"
+          )
+
+        :error ->
+          if is_struct(name_or_value, Value), do: name_or_value
+      end
+
+    {default, Keyword.take(opts, [:if_empty])}
+  end
+
+  # Validates option keys and the get-family `:if_empty` value. Returns `:none` if
+  # `:if_empty` is not provided.
+  defp get_if_empty!(name, source, opts, allowed) do
+    check_keys!(name, source, opts, allowed)
+
+    case Keyword.fetch(opts, :if_empty) do
+      :error -> :none
+      {:ok, mode} when mode in [:default, :raise] -> mode
+      {:ok, {:raise, message} = mode} when is_binary(message) -> mode
+      {:ok, _} -> option_error!(name, source, :if_empty, @get_if_empty_reason)
+    end
+  end
+
+  # Validates option keys and the fetch-family `:if_empty` value. `{:error, message}` is
+  # accepted only for the raising (`:bang`) functions; the `:non_bang` family used by
+  # Enviable.fetch_env_as/3 has no way to return a message. Returns `:none` if
+  # `:if_empty` is not provided.
+  defp fetch_if_empty!(name_or_value, source, opts, kind \\ :bang) do
+    name = env_name(name_or_value)
+    check_keys!(name, source, opts, [:or_raise, :if_empty])
+
+    case {Keyword.fetch(opts, :if_empty), kind} do
+      {:error, _} ->
+        :none
+
+      {{:ok, fallback}, _} when is_binary(fallback) or is_struct(fallback, Value) ->
+        fallback
+
+      {{:ok, :error}, _} ->
+        :error
+
+      {{:ok, {:error, message} = mode}, :bang} when is_binary(message) ->
+        mode
+
+      {{:ok, _}, :bang} ->
+        option_error!(name, source, :if_empty, @fetch_if_empty_reason)
+
+      {{:ok, _}, :non_bang} ->
+        option_error!(name, source, :if_empty, @fetch_if_empty_reason_non_bang)
+    end
+  end
+
+  defp check_keys!(name, source, opts, allowed) do
+    if !Keyword.keyword?(opts) do
+      option_error!(name, source, nil, "options must be a keyword list")
+    end
+
+    unknown =
+      opts
+      |> Keyword.keys()
+      |> Enum.uniq()
+      |> Enum.reject(&(&1 in allowed))
+
+    if unknown != [] do
+      option_error!(name, source, unknown, Schema.unknown_reason(unknown, allowed))
+    end
+  end
+
+  defp option_error!(name, source, key, reason) do
+    raise Enviable.OptionError, env: name, type: nil, key: key, reason: reason, source: source
+  end
+
+  defp env_name(%Value{name: name}), do: name
+  defp env_name(name), do: name
+
+  # Handles an empty Value for the get family.
+  defp get_empty!(value, default, :default), do: replace_inner(value, default)
+  defp get_empty!(value, _default, :raise), do: raise_unset!(value.name, value.source, [])
+  defp get_empty!(_value, _default, {:raise, message}), do: raise(message)
+
+  # Applies a validated fetch-family `:if_empty` to a set Value.
+  defp apply_fetch_empty(value, :none), do: {:ok, value}
+
+  defp apply_fetch_empty(value, if_empty) do
+    if empty?(value) do
+      case if_empty do
+        :error -> :unset
+        {:error, message} -> {:raise, message}
+        %Value{value: nil} -> :unset
+        fallback -> {:ok, replace_inner(value, fallback)}
+      end
+    else
+      {:ok, value}
+    end
+  end
+
+  defp fetch_empty!(value, if_empty, opts) do
+    case apply_fetch_empty(value, if_empty) do
+      {:ok, value} -> value
+      :unset -> raise_unset!(value.name, value.source, opts)
+      {:raise, message} -> raise message
+    end
+  end
+
+  defp raise_unset!(name, source, opts) do
+    if message = Keyword.get(opts, :or_raise) do
+      raise message
+    end
+
+    case source do
+      :map -> raise Enviable.EnvMapError, env: name
+      _source -> raise System.EnvError, env: name
+    end
+  end
+
+  # Replaces the inner value of `value` with `default` (a string, a Value, or nil). The
+  # result is secure if either input is secure (or always, when paranoid).
+  defp replace_inner(value, %Value{} = default) do
+    if Value.secure?(default) do
+      secure(%{value | value: default.value})
+    else
+      replace_inner(value, default.value)
+    end
+  end
+
+  if @paranoid do
+    defp replace_inner(value, inner), do: secure(%{value | value: inner})
+  else
+    defp replace_inner(value, inner) do
+      replaced = %{value | value: inner}
+      if Value.secure?(value), do: secure(replaced), else: replaced
+    end
   end
 
   # The following functions are adapted from elixir-lang/elixir:lib/elixir/lib/system.ex.

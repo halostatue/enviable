@@ -32,6 +32,8 @@ as_integer(port)  # => 5432
 - **`Inspect`** — hides the value, so a `Value` can be logged without leaking
   a secret.
 - **`set?/1` / `unset?/1`** — test whether the inner value is present.
+- **`empty?/1`** — true for a set value that is `""`; an unset value is not
+  empty.
 - **`env_set?/1` / `env_unset?/1`** — test whether a variable is set in the
   environment by name (or a `Value`'s name), read non-destructively with no
   default applied: `env_set?("PHX_SERVER")`. Unlike `set?/1` on a `Value`,
@@ -55,6 +57,60 @@ get_env("PORT", "4000") # Value wrapping the default when unset
 # Replace the default System.EnvError message when unset:
 fetch_env!("SECRET_KEY", or_raise: "SECRET_KEY must be set")
 ```
+
+### Defaults and empty values
+
+An unset variable (`nil`) and an empty one (`PORT=`, value `""`) are
+different. Defaults apply only to unset variables unless asked otherwise. Use
+`default/3` in the pipeline to supply a default and to decide how empty values
+are handled:
+
+```elixir
+get_env("PORT") |> default("4000") |> as_integer()
+get_env("PORT") |> default("4000", if_empty: :default) |> as_integer()
+
+# Treat empty as unset so a non-string conversion default applies:
+get_env("PORT") |> default(nil, if_empty: :default) |> as_integer(default: 4000)
+
+# Required, but an empty value falls back:
+fetch_env!("PORT") |> default("4000", if_empty: :default) |> as_integer()
+
+# Optional, but rejected if set to "":
+get_env("PORT") |> default("4000", if_empty: :raise) |> as_integer()
+get_env("PORT") |> default("4000", if_empty: {:raise, "PORT must not be empty"})
+```
+
+`default/3` accepts a string, an `Enviable.Value`, or `nil` as the default; an
+unset Value or `nil` leaves the result unset. `if_empty:` accepts `:default`,
+`:raise` (raises `System.EnvError`, or `Enviable.EnvMapError` for map values),
+or `{:raise, message}`. Without `if_empty:`, `""` passes through to
+conversion.
+
+The `get_env/2`, `get_env_once/2`, and `get_env_map/3` readers accept the same
+options directly, but prefer `default/3`: it reads in pipeline order and keeps
+retrieval separate from defaulting.
+
+```elixir
+get_env("PORT", default: "4000", if_empty: :default)  # same as the default/3 form
+```
+
+`fetch_env!/2`, `fetch_env_once!/2`, and `fetch_env_map!/3` also accept
+`if_empty:`, as a replacement string (or `Enviable.Value`), `:error`, or
+`{:error, message}`. `:error` (and an unset replacement Value) raises what an
+unset variable would raise, including the `or_raise:` message;
+`{:error, message}` raises `message`. Get functions and `default/3` take
+`:raise`; fetch functions take `:error`. Use the fetch form only when the
+replacement needs `fetch_env!`'s unset handling; otherwise use `default/3`:
+
+```elixir
+fetch_env!("PORT", if_empty: :error, or_raise: "PORT is required")
+```
+
+The fetch functions accept only `or_raise:` and `if_empty:`, and `get_env/2`
+and its variants accept only `default:` and `if_empty:`. Other keys, and
+invalid `if_empty:` values, raise `Enviable.OptionError`. The non-bang
+`fetch_env/1`, `fetch_env_once/1`, and `fetch_env_map/2` do not accept
+options.
 
 ### Environment maps
 
@@ -89,6 +145,11 @@ fetch_env_once!("SECRET_KEY", or_raise: "SECRET_KEY must be set")
 fetch_env_once("SECRET_KEY")   # {:ok, Value} | :error
 get_env_once("SECRET_KEY")     # Value
 ```
+
+With `if_empty: :error` or `{:error, message}` on `fetch_env_once!/2`, or
+`if_empty: :raise` or `{:raise, message}` on `get_env_once/2`, the variable is
+erased before raising, so a rejected empty value does not stay in the
+environment.
 
 A conversion step (`as_*`) also accepts `or_raise:` to raise on an unset value
 instead of returning `nil` or a default (see `enviable:conversions`).
