@@ -1,7 +1,7 @@
 # Enviable
 
 [![Hex.pm](https://img.shields.io/hexpm/v/enviable?style=for-the-badge "Hex Version")](https://hex.pm/package/enviable)
-[![Hex Docs](https://img.shields.io/badge/hex-docs-lightgreen.svg?style=for-the-badge "Hex Docs")](https://hexdocs.pm/enviable)
+[![Hex Docs](https://img.shields.io/badge/hex-docs-lightgreen.svg?style=for-the-badge "Hex Docs")](https://enviable.hexdocs.pm)
 [![Apache 2.0](https://img.shields.io/hexpm/l/enviable?style=for-the-badge&label=licence "Apache 2.0")](https://github.com/halostatue/enviable/blob/main/LICENCE.md)
 ![Coverage](https://img.shields.io/coverallsCoverage/github/halostatue/enviable?style=for-the-badge)
 
