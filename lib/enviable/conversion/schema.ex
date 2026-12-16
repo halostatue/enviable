@@ -288,13 +288,13 @@ defmodule Enviable.Conversion.Schema do
         The default is selected from the `:enviable` application configuration option
         `:json_engine`. If this is unset, the default is the first available of:
 
-        - [`JSON`](https://hexdocs.pm/elixir/JSON.html) if the Elixir `m:JSON` module is
+        - [`JSON`](https://elixir.hexdocs.pm/JSON.html) if the Elixir `m:JSON` module is
           available (Elixir 1.18+)
         - `:json` if the Erlang/OTP 27+ `m::json` module is available or if
-          [json_polyfill](https://hexdocs.pm/json_polyfill/readme.html) is installed
-        - [Jason](https://hexdocs.pm/jason/readme.html)
+          [json_polyfill](https://json-polyfill.hexdocs.pm/readme.html) is installed
+        - [Jason](https://jason.hexdocs.pm/readme.html)
 
-        This example uses [Thoas](https://hexdocs.pm/thoas/readme.html) as the JSON
+        This example uses [Thoas](https://thoas.hexdocs.pm/readme.html) as the JSON
         engine:
 
         ```elixir

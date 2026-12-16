@@ -86,11 +86,11 @@ defmodule Enviable.Codex do
   See [Enviable Configuration](`m:Enviable#module-configuration`).
 
   [12f]: https://12factor.net/
-  [dotenvy]: https://hexdocs.pm/dotenvy/readme.html
-  [jason]: https://hexdocs.pm/jason/readme.html
-  [jetenv]: https://hexdocs.pm/jetenv/readme.html
-  [jp]: https://hexdocs.pm/json_polyfill/readme.html
-  [nvir]: https://hexdocs.pm/nvir/readme.html
+  [dotenvy]: https://dotenvy.hexdocs.pm/readme.html
+  [jason]: https://jason.hexdocs.pm/readme.html
+  [jetenv]: https://jetenv.hexdocs.pm/readme.html
+  [jp]: https://json-polyfill.hexdocs.pm/readme.html
+  [nvir]: https://nvir.hexdocs.pm/readme.html
   """
   @moduledoc since: "3.0.0"
 

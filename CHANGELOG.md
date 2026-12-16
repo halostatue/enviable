@@ -413,16 +413,16 @@ to all environment functions (such as `get_env/1,2` and `put_env_new/1,2`).
 <!-- rumdl-disable MD057 -->
 
 [credo]: https://github.com/rrrene/credo
-[decimal]: https://hexdocs.pm/decimal/readme.html
-[dotenvy]: https://hexdocs.pm/dotenvy/readme.html
-[duration]: https://hexdocs.pm/elixir/Duration.html
-[excoveralls]: https://hexdocs.pm/excoveralls/readme.html
+[decimal]: https://decimal.hexdocs.pm/readme.html
+[dotenvy]: https://dotenvy.hexdocs.pm/readme.html
+[duration]: https://elixir.hexdocs.pm/Duration.html
+[excoveralls]: https://excoveralls.hexdocs.pm/readme.html
 [kiro]: https://kiro.dev
-[nimble_options]: https://hexdocs.pm/nimble_options
+[nimble_options]: https://nimble-options.hexdocs.pm
 [mise]: https://mise.jdx.dev
-[nimble_parsec]: https://hexdocs.pm/nimble_parsec/NimbleParsec.html
-[nvir]: https://hexdocs.pm/nvir/readme.html
+[nimble_parsec]: https://nimble-parsec.hexdocs.pm/NimbleParsec.html
+[nvir]: https://nvir.hexdocs.pm/readme.html
 [issues]: https://github.com/halostatue/enviable/issues
 [timeout]: `m:Enviable#fetch_env_as_timeout/1-timeout-values`
-[to_timeout]: https://hexdocs.pm/elixir/Kernel.html#to_timeout/1
+[to_timeout]: https://elixir.hexdocs.pm/Kernel.html#to_timeout/1
 [urules]: https://github.com/ash-project/usage_rules
