@@ -36,7 +36,7 @@ Use **`Enviable.Codex`** when any of these are true:
 - you read from an environment map returned by Dotenvy or Envious, or from
   `System.get_env/0`, without pushing it into the system environment table;
 - you read a secret that should be erased after one read
-  (`fetch_env_once!/1`);
+  (`fetch_env_once!/1`, or `take_env/1` with `once:` for several);
 - you want retrieved values wrapped in closures to resist accidental leaks
   (`:paranoid`);
 - you are writing a new project and have no reason to prefer the classic
@@ -55,12 +55,14 @@ Both interfaces share the same conversion catalog (types, options, chained
 This document is the entry point. Depth lives in topic files:
 
 - **`enviable:codex`** — the `Enviable.Codex` interface: `Enviable.Value`,
-  the map (`*_env_map`) and once-only (`*_env_once`) reader families, `as_*`
-  conversion, secure values, and the `:paranoid` configuration.
+  the map (`*_env_map`), once-only (`*_env_once`), and multi-variable
+  (`take_env`) reader families, `as_*` conversion, secure values, and the
+  `:paranoid` configuration.
 - **`enviable:classic`** — the classic `Enviable` interface: the
   `fetch_env_as_*` / `get_env_as_*` families and their variants.
 - **`enviable:conversions`** — the conversion catalog shared by both
-  interfaces: every conversion type, its options, and chained `:as`.
+  interfaces: every conversion type, its options, numeric constraints,
+  and chained `:as`.
 - **`enviable:credo`** — the optional Credo checks for unsafe atom creation
   and code evaluation.
 

@@ -157,6 +157,39 @@ instead of returning `nil` or a default (see `enviable:conversions`).
 There is no map variant — a map is not the system environment table, so there
 is nothing to erase.
 
+### Taking several variables (`take_env`)
+
+`take_env/1` reads several variables from the system environment and
+returns an environment map, like `Map.take/2`. Unset variables are omitted.
+Read the result with the map family.
+
+```elixir
+env = take_env(["DATABASE_HOSTNAME", "DATABASE_USERNAME", once: "DATABASE_PASSWORD"])
+
+config :my_app, MyApp.Repo,
+  hostname: fetch_env_map!(env, "DATABASE_HOSTNAME") |> as_string(),
+  username: fetch_env_map!(env, "DATABASE_USERNAME") |> as_string(),
+  password: fetch_env_map!(env, "DATABASE_PASSWORD") |> as_string()
+```
+
+- A bare name is a plain string in the map (a closure under `:paranoid`).
+- `secure: name_or_names` wraps the value in a closure and leaves the variable
+  in the environment.
+- `once: name_or_names` wraps the value in a closure and erases the variable,
+  after every requested variable has been read.
+- `secure:` and `once:` may be repeated and must follow bare names (Elixir
+  keyword syntax). A name requested more than once uses the strongest mode:
+  `once`, then `secure`, then plain.
+
+`take_env!/1` raises `Enviable.EnvTakeError` listing every unset variable.
+It checks before reading, so nothing is erased when it raises.
+
+```elixir
+env = take_env!(["DATABASE_HOSTNAME", once: ["DATABASE_USERNAME", "DATABASE_PASSWORD"]])
+```
+
+There is no classic equivalent.
+
 ## Secure values
 
 A **secure** `Value` wraps its inner value in a closure, so the value does not
