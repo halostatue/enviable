@@ -2,12 +2,33 @@
 
 ## 3.3.0 / 2026-12-16
 
+> Implemented with [Kiro][kiro], with auto routing.
+
 - Added `Enviable.Codex.take_env/1` and `take_env!/1`, returning an
   environment map of selected variables. `take_env/1` omits unset variables
   and `take_env!/1` raises on any unset variable.
 
   ```elixir
   take_env(["DATABASE_HOSTNAME", "DATABASE_USERNAME", once: "DATABASE_PASSWORD"])
+  ```
+
+- Integer conversions can be constrained. A parsed value outside the
+  constraint is a conversion error, and a `:default` outside it is an option
+  error. Conversion groups are mutually exclusive.
+
+  - `min:` and `max:` (inclusive integers, alone or together; `min` must be
+    less than `max`)
+  - `values:` (a non-empty list of integers)
+  - `range:` (a `Range`, which may have a positive step, or a fixed-width
+    name: `:int8`, `:uint8`, `:int16`, `:uint16`, `:int32`, `:uint32`,
+    `:int64`, `:uint64`, `:int128`, `:uint128`)
+
+  ```elixir
+  get_env_as_integer("PORT", range: :uint16, default: 4000)
+  get_env("WORKERS") |> as_integer(min: 1)
+  fetch_env!("EVEN") |> as_integer(range: 2..20//2)
+  fetch_env!("PORT") |> as_integer(range: :uint16)
+  fetch_env!("PRIME") |> as_integer(values: [1, 2, 3, 5, 7, 11, 13])
   ```
 
 ## 3.2.0 / 2026-12-10
