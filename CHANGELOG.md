@@ -31,6 +31,19 @@
   fetch_env!("PRIME") |> as_integer(values: [1, 2, 3, 5, 7, 11, 13])
   ```
 
+- Float, decimal, timeout, and duration conversions accept inclusive `min:`
+  and `max:` constraints, written in the same forms as `:default` and
+  converted the same way.
+
+  An unset timeout without a `:default` uses `:max` (if provided).
+
+  ```elixir
+  get_env("RATIO") |> as_float(min: 0, max: 1)
+  fetch_env!("PRICE") |> as_decimal(min: "0.01")
+  get_env("TIMEOUT") |> as_timeout(default: "30s", max: "5m")
+  fetch_env!("TTL") |> as_duration(min: "PT1S", max: "P1D")
+  ```
+
 ## 3.2.0 / 2026-12-10
 
 > Implemented with [Kiro][kiro], with auto routing.

@@ -743,11 +743,11 @@ defmodule Enviable.Conversion do
   defp convert_value(config, %Value{} = value, type) do
     raw = Value.__unwrap__(value)
 
-    case convert_to(type, casefold(raw, config[:casefold]), config) do
-      {:ok, result} ->
-        apply_boolean_map(result, type, config)
-
-      :error ->
+    with {:ok, result} <- convert_to(type, casefold(raw, config[:casefold]), config),
+         true <- Config.permitted?(type, result, config[:constraint]) do
+      apply_boolean_map(result, type, config)
+    else
+      _ ->
         raise Enviable.ConversionError,
           env: value.name,
           type: type,
@@ -810,17 +810,10 @@ defmodule Enviable.Conversion do
     end
   end
 
-  defp convert_to(:integer, value, %{base: base} = config) do
+  defp convert_to(:integer, value, %{base: base}) do
     case Integer.parse(value, base) do
-      {integer, ""} ->
-        if Config.integer_permitted?(integer, Map.get(config, :constraint)) do
-          {:ok, integer}
-        else
-          :error
-        end
-
-      _ ->
-        :error
+      {integer, ""} -> {:ok, integer}
+      _ -> :error
     end
   end
 
