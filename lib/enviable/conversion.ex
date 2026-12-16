@@ -796,10 +796,16 @@ defmodule Enviable.Conversion do
     {:ok, String.to_charlist(value)}
   end
 
-  defp convert_to(:decimal, value, _config) do
-    case Decimal.parse(value) do
-      {decimal, ""} -> {:ok, decimal}
-      _ -> :error
+  if Code.ensure_loaded?(Decimal) do
+    defp convert_to(:decimal, value, _config) do
+      case Decimal.parse(value) do
+        {decimal, ""} -> {:ok, decimal}
+        _ -> :error
+      end
+    end
+  else
+    defp convert_to(:decimal, _, _config) do
+      :error
     end
   end
 

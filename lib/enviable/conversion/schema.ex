@@ -190,11 +190,6 @@ defmodule Enviable.Conversion.Schema do
 
   duration_bound_type = [type: {:or, [{:struct, Duration}, :string]}]
 
-  decimal_bound_type = [
-    type: {:or, [{:struct, Decimal}, :float, :integer, :string]},
-    type_spec: quote(do: Decimal.t() | float() | integer() | String.t())
-  ]
-
   duration_bound_note = """
   Must not have years or months, which have no fixed length. A value with years or
   months does not satisfy `:min` or `:max`.
@@ -529,6 +524,12 @@ defmodule Enviable.Conversion.Schema do
 
   definitions =
     if has_decimal? do
+      decimal_bound_type =
+        [
+          type: {:or, [{:struct, Decimal}, :float, :integer, :string]},
+          type_spec: quote(do: Decimal.t() | float() | integer() | String.t())
+        ]
+
       Map.put(definitions, :decimal,
         default: [
           type: {:or, [{:struct, Decimal}, :float, :integer, :string]},

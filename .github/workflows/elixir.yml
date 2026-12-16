@@ -73,6 +73,9 @@ jobs:
 
       - run: mix test
 
+      - name: Check compilation without optional dependencies
+        run: bash .config/mise/tasks/test/no-optional-deps
+
   elixir-quality:
     name: Elixir Quality Checks
 

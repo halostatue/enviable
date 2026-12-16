@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+#MISE description="Check that Enviable compiles and works without its optional deps"
+
+# See test/fixtures/no_optional_deps/README.md.
+
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+fixture="${root}/test/fixtures/no_optional_deps"
+build="${root}/_build/no_optional_deps"
+log="${build}/enviable.log"
+
+export MIX_ENV=prod
+
+cd "${fixture}"
+mkdir -p "${build}"
+
+mix deps.get
+
+# Enviable's own deps compile in a separate Mix run. Compiling them in the same run as
+# Enviable fails a clean build with "the dependency build is outdated".
+mix deps.compile --skip-local-deps
+
+# Mix ignores `warnings_as_errors` for dependencies, so warnings are found in the log.
+# An unguarded reference to an optional dependency shows up here.
+mix deps.compile enviable --force 2>&1 | tee "${log}"
+
+if grep -q "warning:" "${log}"; then
+  echo "enviable compiled with warnings without its optional deps; see ${log}" >&2
+  exit 1
+fi
+
+mix compile --force
+mix fixture.features

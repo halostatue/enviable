@@ -30,6 +30,8 @@ defmodule Enviable.Conversion.Config do
       true -> Jason
     end
 
+  has_decimal? = Code.ensure_loaded?(Decimal)
+
   @default_engine Application.compile_env(:enviable, :json_engine, default_engine)
 
   @log_levels [
@@ -288,16 +290,22 @@ defmodule Enviable.Conversion.Config do
   defp default(:charlist, value, _config) when is_binary(value),
     do: {:ok, String.to_charlist(value)}
 
-  defp default(:decimal, value, _config) when is_struct(value), do: {:ok, value}
-  defp default(:decimal, value, _config) when is_integer(value), do: {:ok, Decimal.new(value)}
+  if has_decimal? do
+    defp default(:decimal, value, _config) when is_struct(value), do: {:ok, value}
+    defp default(:decimal, value, _config) when is_integer(value), do: {:ok, Decimal.new(value)}
 
-  defp default(:decimal, value, _config) when is_float(value),
-    do: {:ok, Decimal.from_float(value)}
+    defp default(:decimal, value, _config) when is_float(value),
+      do: {:ok, Decimal.from_float(value)}
 
-  defp default(:decimal, value, _config) do
-    case Decimal.parse(value) do
-      {decimal, ""} -> {:ok, decimal}
-      _ -> {:error, :default, "`:default` is not a valid decimal"}
+    defp default(:decimal, value, _config) do
+      case Decimal.parse(value) do
+        {decimal, ""} -> {:ok, decimal}
+        _ -> {:error, :default, "`:default` is not a valid decimal"}
+      end
+    end
+  else
+    defp default(:decimal, _value, _config) do
+      {:error, "the optional `:decimal` dependency is required"}
     end
   end
 
@@ -473,11 +481,13 @@ defmodule Enviable.Conversion.Config do
        when year != 0 or month != 0,
        do: {:error, key, "`#{inspect(key)}` must not have years or months"}
 
-  defp finite_bound(:decimal, key, bound) do
-    if Decimal.inf?(bound) or Decimal.nan?(bound) do
-      {:error, key, "`#{inspect(key)}` must be a finite decimal"}
-    else
-      {:ok, bound}
+  if has_decimal? do
+    defp finite_bound(:decimal, key, bound) do
+      if Decimal.inf?(bound) or Decimal.nan?(bound) do
+        {:error, key, "`#{inspect(key)}` must be a finite decimal"}
+      else
+        {:ok, bound}
+      end
     end
   end
 
@@ -485,8 +495,16 @@ defmodule Enviable.Conversion.Config do
 
   # Compares a value to a bound (or two bounds). Returns `:error` when the value cannot be
   # compared: a NaN decimal, or a duration with years or months.
-  defp compare(:decimal, a, b) do
-    if Decimal.nan?(a), do: :error, else: Decimal.compare(a, b)
+  if has_decimal? do
+    defp compare(:decimal, a, b) do
+      if Decimal.nan?(a) do
+        :error
+      else
+        Decimal.compare(a, b)
+      end
+    end
+  else
+    defp compare(:decimal, _a, _b), do: :error
   end
 
   defp compare(:duration, a, b) do
