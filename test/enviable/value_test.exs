@@ -7,8 +7,6 @@ defmodule Enviable.ValueTest do
 
   doctest Enviable.Value
 
-  defp plain(value \\ "secret"), do: %Value{name: "VAR", value: value}
-
   describe "secure/1" do
     test "wraps a set value in a closure" do
       secured = Value.secure(plain())
@@ -114,4 +112,5 @@ defmodule Enviable.ValueTest do
 
   defp matches_secure?(value) when Value.is_secure(value), do: true
   defp matches_secure?(_value), do: false
+  defp plain(value \\ "secret"), do: %Value{name: "VAR", value: value}
 end

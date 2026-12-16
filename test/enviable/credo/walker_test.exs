@@ -1,5 +1,7 @@
 defmodule Enviable.Credo.WalkerTest do
-  use Credo.Test.Case, async: true
+  # rrrene/credo#1330
+  # credo:disable-for-this-file Credo.Check.Refactor.PassAsyncInTestCases
+  use Credo.Test.Case
 
   alias Enviable.Credo.UnsafeAtom
   alias Enviable.Credo.UnsafeEval

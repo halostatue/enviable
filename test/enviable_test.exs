@@ -6,11 +6,27 @@ defmodule EnviableTest do
   @test_var "ENVIABLE_TEST_VAR"
   @test_var_atom :ENVIABLE_TEST_VAR
 
-  setup do
-    System.delete_env(@test_var)
+  @variables [
+    @test_var,
+    "DECIMAL",
+    "DURATION",
+    "FLAG",
+    "FLOAT",
+    "JSON",
+    "LIST",
+    "LOG_LEVEL",
+    "NAME",
+    "PEM",
+    "PORT",
+    "TERM",
+    "TIMEOUT",
+    "UNSET"
+  ]
 
-    for v <- ~w[DECIMAL DURATION FLAG FLOAT JSON LIST LOG_LEVEL NAME PEM PORT TERM TIMEOUT UNSET],
-        do: System.delete_env(v)
+  setup do
+    clear(@variables)
+
+    on_exit(fn -> clear(@variables) end)
 
     :ok
   end
@@ -223,5 +239,11 @@ defmodule EnviableTest do
         Enviable.fetch_env_as!(@test_var, :integer, if_empty: :raise)
       end
     end
+  end
+
+  defp clear(variables) do
+    variables
+    |> List.wrap()
+    |> Enum.each(&System.delete_env/1)
   end
 end

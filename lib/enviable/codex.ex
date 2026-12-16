@@ -1796,6 +1796,134 @@ defmodule Enviable.Codex do
     end
   end
 
+  @typedoc """
+  An parameter for `take_env/1` and `take_env!/1`: a variable name, or `{:secure, names}`
+  or `{:once, names}` where `names` is a variable name or a list of names.
+  """
+  @typedoc since: "3.3.0"
+  @type take_entry :: String.t() | {:once | :secure, String.t() | [String.t()]}
+
+  @doc """
+  Takes the named environment variables and returns them as an environment map
+  (`t:Value.env_map/0`), like `Map.take/2`. Unset variables are omitted.
+
+  Each entry is a variable name (a plain value), or a `secure:` or `once:` keyword entry
+  with a name or a list of names. Keyword entries may be repeated.
+
+  - plain: the value is a `t:String.t/0` (a closure when `:paranoid` is enabled).
+  - `secure:` the value is wrapped in a closure.
+  - `once:` the value is wrapped in a closure _and_ the variable is erased from the
+    environment after every requested variable has been read, before this function
+    returns.
+
+  If a variable name is requested in more than one mode, the strongest mode applies
+  (`once`, then `secure`, then plain).
+
+  The result can be read with `get_env_map/3`, `fetch_env_map/2`, or `fetch_env_map!/2`.
+
+  ### Examples
+
+  ```elixir
+  iex> put_env("PORT", "4000")
+  iex> put_env("NAME", "app")
+  iex> env = take_env(["PORT", "NAME", "UNSET"])
+  iex> env |> Map.keys() |> Enum.sort()
+  ["NAME", "PORT"]
+  iex> get_env_map(env, "PORT") |> as_integer()
+  4000
+  iex> env_set?("PORT")
+  true
+
+  iex> put_env("PORT", "4000")
+  iex> put_env("TERM", "xterm")
+  iex> env = take_env(["PORT", once: "TERM"])
+  iex> is_function(env["TERM"], 0)
+  true
+  iex> get_env_map(env, "TERM") |> to_string()
+  "xterm"
+  iex> env_unset?("TERM")
+  true
+  iex> env_set?("PORT")
+  true
+
+  iex> put_env("PORT", "4000")
+  iex> put_env("NAME", "app")
+  iex> env = take_env(secure: ["PORT", "NAME"])
+  iex> Enum.all?(env, fn {_name, value} -> is_function(value, 0) end)
+  true
+  iex> env_set?("PORT")
+  true
+
+  iex> put_env("PORT", "4000")
+  iex> env = take_env(["PORT", secure: "PORT", once: "PORT"])
+  iex> is_function(env["PORT"], 0)
+  true
+  iex> env_unset?("PORT")
+  true
+  ```
+  """
+  @doc since: "3.3.0"
+  @doc group: "Env"
+  @spec take_env([take_entry()]) :: Value.env_map()
+  def take_env(entries) do
+    modes = take_modes!(entries)
+
+    taken =
+      modes
+      |> Enum.flat_map(fn {name, mode} ->
+        case System.fetch_env(name) do
+          {:ok, value} -> [{name, mode, value}]
+          :error -> []
+        end
+      end)
+      |> Map.new(modes, fn {name, mode, value} -> {name, take_value(value, mode)} end)
+
+    for {name, :once, _value} <- modes, do: delete_env(name)
+
+    taken
+  end
+
+  @doc """
+  Takes the named environment variables as `take_env/1` does, but raises
+  `Enviable.EnvTakeError` listing _every_ unset variable. Nothing is erased if any
+  requested variable is unset, so `once:` variables are not lost to a failed call.
+
+  ### Examples
+
+  ```elixir
+  iex> take_env!(["PORT", "UNSET"])
+  ** (Enviable.EnvTakeError) these requested environment variables are unset: "PORT", "UNSET"
+
+  iex> put_env("TERM", "xterm")
+  iex> take_env!(["PORT", "UNSET", once: "TERM"])
+  ** (Enviable.EnvTakeError) these requested environment variables are unset: "PORT", "UNSET"
+  iex> env_set?("TERM")
+  true
+
+  iex> put_env("PORT", "4000")
+  iex> put_env("TERM", "xterm")
+  iex> env = take_env!(["PORT", once: "TERM"])
+  iex> get_env_map(env, "PORT") |> as_integer()
+  4000
+  iex> env_unset?("TERM")
+  true
+  ```
+  """
+  @doc since: "3.3.0"
+  @doc group: "Env"
+  @spec take_env!([take_entry()]) :: Value.env_map()
+  def take_env!(entries) do
+    missing =
+      entries
+      |> take_modes!()
+      |> Enum.reject(fn {name, _} -> env_set?(name) end)
+
+    case missing do
+      [] -> take_env(entries)
+      missing -> raise Enviable.EnvTakeError, envs: Enum.map(missing, &elem(&1, 0))
+    end
+  end
+
   @doc """
   Returns all system environment variables.
 
@@ -2577,4 +2705,56 @@ defmodule Enviable.Codex do
       %Value{name: name, value: value, source: source}
     end
   end
+
+  # Flattens `take_env` entries to `[{name, mode}]` in first-request order, with each
+  # name at its strongest mode.
+  defp take_modes!(entries) when is_list(entries) do
+    flat = Enum.flat_map(entries, &take_entry!/1)
+
+    strongest =
+      Enum.reduce(flat, %{}, fn {name, mode}, acc ->
+        Map.update(acc, name, mode, &stronger_take_mode(&1, mode))
+      end)
+
+    flat
+    |> Enum.map(&elem(&1, 0))
+    |> Enum.uniq()
+    |> Enum.map(&{&1, Map.fetch!(strongest, &1)})
+  end
+
+  defp take_modes!(entries) do
+    raise ArgumentError, "take_env expects a list of entries, got: #{inspect(entries)}"
+  end
+
+  defp take_entry!(name) when is_binary(name), do: [{name, :plain}]
+
+  defp take_entry!({mode, name}) when mode in [:once, :secure] and is_binary(name),
+    do: [{name, mode}]
+
+  defp take_entry!({mode, names}) when mode in [:once, :secure] and is_list(names) do
+    Enum.map(names, fn
+      name when is_binary(name) ->
+        {name, mode}
+
+      other ->
+        raise ArgumentError,
+              "take_env #{mode}: expects variable names, got: #{inspect(other)}"
+    end)
+  end
+
+  defp take_entry!(entry) do
+    raise ArgumentError,
+          "take_env expects a name, {:secure, names}, or {:once, names}, got: #{inspect(entry)}"
+  end
+
+  defp stronger_take_mode(:once, _), do: :once
+  defp stronger_take_mode(_, :once), do: :once
+  defp stronger_take_mode(:secure, _), do: :secure
+  defp stronger_take_mode(_, mode), do: mode
+
+  if not @paranoid do
+    defp take_value(value, :plain), do: value
+  end
+
+  defp take_value(value, _), do: fn -> value end
 end

@@ -122,6 +122,27 @@ defmodule Enviable.UnsupportedConversionError do
   end
 end
 
+defmodule Enviable.EnvTakeError do
+  @moduledoc """
+  An exception raised by `Enviable.Codex.take_env!/1` when one or more requested variables
+  are not set.
+
+  ### Fields
+
+  - `:envs`: the names of every unset variable, in request order
+  """
+
+  defexception [:envs]
+
+  @type t :: %__MODULE__{envs: [String.t()]}
+
+  @impl Exception
+  def message(%{envs: envs}) do
+    "these requested environment variables are unset: " <>
+      Enum.map_join(envs, ", ", &inspect/1)
+  end
+end
+
 defmodule Enviable.EnvMapError do
   @moduledoc """
   An exception raised when a variable cannot be found in an environment map.
