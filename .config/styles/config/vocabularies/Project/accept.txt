@@ -1,5 +1,6 @@
 (?i)actionlint
 (?i)jetenv
+(?i)jason
 (?i)kiro
 (?i)neurodiversity
 (?i)nvir('s)?
@@ -8,6 +9,7 @@
 (?i)sexualization
 (?i)ssl
 (?i)zizmor
+castore
 charlists?
 Dbg
 Dotenvy

@@ -1,5 +1,9 @@
 # Enviable Changelog
 
+## 3.3.1 / 2026-12-16
+
+- Fixed cases where Decimal was not properly checked against when not loaded.
+
 ## 3.3.0 / 2026-12-16
 
 > Implemented with [Kiro][kiro], with auto routing.

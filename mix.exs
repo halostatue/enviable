@@ -2,7 +2,7 @@ defmodule Enviable.MixProject do
   use Mix.Project
 
   @project_url "https://github.com/halostatue/enviable"
-  @version "3.3.0"
+  @version "3.3.1"
 
   def project do
     [
