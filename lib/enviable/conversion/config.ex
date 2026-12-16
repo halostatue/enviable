@@ -66,12 +66,13 @@ defmodule Enviable.Conversion.Config do
   @type error :: {:error, nil | atom() | [atom()], String.t()}
 
   @typedoc """
-  A prepared integer constraint: `nil` (none), `{:bounds, min, max}` (either may be
-  `nil`), `{:values, MapSet.t()}`, or `{:range, Range.t()}`.
+  A prepared value constraint: `nil` (none), `{:bounds, min, max}` (either may be `nil`;
+  integer, float, decimal, timeout, and duration), or `{:values, MapSet.t()}` and
+  `{:range, Range.t()}` (integer only).
   """
-  @type integer_constraint ::
+  @type constraint ::
           nil
-          | {:bounds, nil | integer(), nil | integer()}
+          | {:bounds, term(), term()}
           | {:values, MapSet.t(integer())}
           | {:range, Range.t()}
 
@@ -94,21 +95,25 @@ defmodule Enviable.Conversion.Config do
   """
   @spec prepare_default(atom(), term(), map()) :: {:ok, term()} | error()
   def prepare_default(type, value, config) do
-    with {:ok, validated} <- Schema.validate(type, default: value) do
-      default(type, Keyword.fetch!(validated, :default), config)
+    with {:ok, validated} <- Schema.validate(type, default: value),
+         {:ok, default} <- default(type, Keyword.fetch!(validated, :default), config),
+         :ok <- default_permitted(type, default, config) do
+      {:ok, default}
     end
   end
 
   @doc """
-  Returns `true` if `value` satisfies the prepared integer `constraint`.
+  Returns `true` if `value`, a converted value of `type`, satisfies the prepared
+  `constraint`.
   """
-  @spec integer_permitted?(integer(), integer_constraint()) :: boolean()
-  def integer_permitted?(_value, nil), do: true
-  def integer_permitted?(value, {:range, range}), do: value in range
-  def integer_permitted?(value, {:values, values}), do: MapSet.member?(values, value)
+  @spec permitted?(atom(), term(), constraint()) :: boolean()
+  def permitted?(_type, _value, nil), do: true
+  def permitted?(_type, value, {:range, range}), do: value in range
+  def permitted?(_type, value, {:values, values}), do: MapSet.member?(values, value)
 
-  def integer_permitted?(value, {:bounds, min, max}) do
-    (is_nil(min) or value >= min) and (is_nil(max) or value <= max)
+  def permitted?(type, value, {:bounds, min, max}) do
+    (is_nil(min) or compare(type, value, min) in [:gt, :eq]) and
+      (is_nil(max) or compare(type, value, max) in [:lt, :eq])
   end
 
   # `:or_raise` is mutually exclusive with `:default`.
@@ -170,12 +175,29 @@ defmodule Enviable.Conversion.Config do
     end
   end
 
+  defp prepare(type, opts) when type in [:decimal, :duration, :float] do
+    with {:ok, constraint} <- bounds(type, opts) do
+      with_default(type, opts, %{constraint: constraint}, nil)
+    end
+  end
+
   defp prepare(:json, opts),
     do: with_default(:json, opts, %{engine: Map.get(opts, :engine, @default_engine)}, nil)
 
   defp prepare(:pem, opts), do: {:ok, %{filter: opts.filter}}
 
-  defp prepare(:timeout, opts), do: with_default(:timeout, opts, %{}, :infinity)
+  defp prepare(:timeout, opts) do
+    with {:ok, constraint} <- bounds(:timeout, opts) do
+      # The implicit `:infinity` default would violate `:max`, so `:max` is used instead.
+      unset =
+        case constraint do
+          {:bounds, _min, max} when max != nil -> max
+          _ -> :infinity
+        end
+
+      with_default(:timeout, opts, %{constraint: constraint}, unset)
+    end
+  end
 
   defp prepare(type, _opts) when type in [:erlang, :elixir], do: {:ok, %{}}
 
@@ -206,9 +228,20 @@ defmodule Enviable.Conversion.Config do
         {:ok, Map.put(config, :default, unset)}
 
       {:ok, value} ->
-        with {:ok, default} <- default(type, value, config) do
+        with {:ok, default} <- default(type, value, config),
+             :ok <- default_permitted(type, default, config) do
           {:ok, Map.put(config, :default, default)}
         end
+    end
+  end
+
+  defp default_permitted(type, value, config) do
+    constraint = Map.get(config, :constraint)
+
+    if permitted?(type, value, constraint) do
+      :ok
+    else
+      {:error, :default, "`:default` is not permitted by #{constraint_name(constraint)}"}
     end
   end
 
@@ -284,18 +317,10 @@ defmodule Enviable.Conversion.Config do
     end
   end
 
-  defp default(:integer, value, %{base: base} = config) when is_binary(value) do
+  defp default(:integer, value, %{base: base}) when is_binary(value) do
     case Integer.parse(value, base) do
-      {integer, ""} -> default(:integer, integer, config)
+      {integer, ""} -> {:ok, integer}
       _ -> {:error, :default, "`:default` is not a valid base #{base} integer"}
-    end
-  end
-
-  defp default(:integer, value, config) when is_integer(value) do
-    if integer_permitted?(value, Map.get(config, :constraint)) do
-      {:ok, value}
-    else
-      {:error, :default, "`:default` is not permitted by #{constraint_name(config.constraint)}"}
     end
   end
 
@@ -386,7 +411,7 @@ defmodule Enviable.Conversion.Config do
         {:ok, nil}
 
       [:bounds] ->
-        integer_bounds(Map.get(opts, :min), Map.get(opts, :max))
+        bounds(:integer, opts)
 
       [:values] ->
         integer_values(opts.values)
@@ -404,12 +429,89 @@ defmodule Enviable.Conversion.Config do
   defp integer_constraint_group(key) when key in [:min, :max], do: :bounds
   defp integer_constraint_group(key), do: key
 
-  defp integer_bounds(min, max) when is_integer(min) and is_integer(max) and min >= max,
-    do:
-      {:error, [:min, :max],
-       "`:min` must be less than `:max` (use `values: [value]` for a single value)"}
+  # Prepares `:min` and `:max` as values of `type`. Bounds are converted as `:default` is
+  # and must be finite, comparable, and ordered (`min < max`).
+  defp bounds(type, opts) do
+    with {:ok, min} <- bound(type, :min, opts),
+         {:ok, max} <- bound(type, :max, opts) do
+      cond do
+        is_nil(min) and is_nil(max) ->
+          {:ok, nil}
 
-  defp integer_bounds(min, max), do: {:ok, {:bounds, min, max}}
+        not is_nil(min) and not is_nil(max) and compare(type, min, max) in [:gt, :eq] ->
+          {:error, [:min, :max], "`:min` must be less than `:max`#{bounds_hint(type)}"}
+
+        true ->
+          {:ok, {:bounds, min, max}}
+      end
+    end
+  end
+
+  defp bounds_hint(:integer), do: " (use `values: [value]` for a single value)"
+  defp bounds_hint(_type), do: ""
+
+  defp bound(type, key, opts) do
+    case Map.fetch(opts, key) do
+      :error ->
+        {:ok, nil}
+
+      {:ok, value} ->
+        case default(type, value, %{}) do
+          {:ok, bound} ->
+            finite_bound(type, key, bound)
+
+          {:error, :default, reason} ->
+            {:error, key, String.replace(reason, "`:default`", "`#{inspect(key)}`")}
+        end
+    end
+  end
+
+  defp finite_bound(:timeout, key, :infinity),
+    do: {:error, key, "`#{inspect(key)}` must be a finite timeout"}
+
+  defp finite_bound(:duration, key, %Duration{year: year, month: month})
+       when year != 0 or month != 0,
+       do: {:error, key, "`#{inspect(key)}` must not have years or months"}
+
+  defp finite_bound(:decimal, key, bound) do
+    if Decimal.inf?(bound) or Decimal.nan?(bound) do
+      {:error, key, "`#{inspect(key)}` must be a finite decimal"}
+    else
+      {:ok, bound}
+    end
+  end
+
+  defp finite_bound(_type, _key, bound), do: {:ok, bound}
+
+  # Compares a value to a bound (or two bounds). Returns `:error` when the value cannot be
+  # compared: a NaN decimal, or a duration with years or months.
+  defp compare(:decimal, a, b) do
+    if Decimal.nan?(a), do: :error, else: Decimal.compare(a, b)
+  end
+
+  defp compare(:duration, a, b) do
+    case {duration_microseconds(a), duration_microseconds(b)} do
+      {a, b} when is_integer(a) and is_integer(b) -> compare_terms(a, b)
+      _ -> :error
+    end
+  end
+
+  # Timeout bounds are finite, so `:infinity` is greater than any bound.
+  defp compare(:timeout, :infinity, _bound), do: :gt
+  defp compare(_type, a, b), do: compare_terms(a, b)
+
+  defp compare_terms(a, b) when a < b, do: :lt
+  defp compare_terms(a, b) when a > b, do: :gt
+  defp compare_terms(_a, _b), do: :eq
+
+  defp duration_microseconds(%Duration{year: 0, month: 0} = duration) do
+    {microsecond, _precision} = duration.microsecond
+
+    ((((duration.week * 7 + duration.day) * 24 + duration.hour) * 60 + duration.minute) * 60 +
+       duration.second) * 1_000_000 + microsecond
+  end
+
+  defp duration_microseconds(_duration), do: :error
 
   defp integer_values([]), do: {:error, :values, "`:values` cannot be empty"}
   defp integer_values(values), do: {:ok, {:values, MapSet.new(values)}}

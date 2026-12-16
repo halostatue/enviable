@@ -1326,6 +1326,143 @@ defmodule Enviable.ConversionTest do
     end
   end
 
+  describe "conversion: min and max for float, decimal, timeout, and duration" do
+    test "float" do
+      assert 0.5 == convert_as("0.5", :float, min: 0, max: "1.0")
+      assert 0.0 == convert_as("0", :float, min: 0.0)
+      assert 1.0 == convert_as("1", :float, max: 1)
+      assert_conversion_error("-0.1", :float, min: 0)
+      assert_conversion_error("1.1", :float, max: 1)
+      assert 0.5 == convert_as(nil, :float, min: 0, default: "0.5")
+
+      assert_config_error("`:default` is not permitted by `:max`", nil, :float,
+        max: 1,
+        default: 2
+      )
+
+      assert_config_error("`:min` must be less than `:max`", nil, :float, min: 1, max: 1.0)
+      assert_config_error("`:min` is not a valid float", nil, :float, min: "x")
+
+      assert_config_error(
+        "invalid `:max` value (expected float, integer, or string)",
+        nil,
+        :float,
+        max: :one
+      )
+    end
+
+    test "float list elements" do
+      assert [0.5, 1.0] == convert_as("0.5,1", {:list, :float}, max: 1)
+
+      assert_raise Enviable.ConversionError, fn ->
+        convert_as("0.5,1.5", {:list, :float}, max: 1)
+      end
+    end
+
+    test "decimal" do
+      assert Decimal.equal?(
+               Decimal.new("0.5"),
+               convert_as("0.5", :decimal, min: 0, max: "1.0")
+             )
+
+      assert Decimal.equal?(Decimal.new("1"), convert_as("1.00", :decimal, max: 1.0))
+      assert Decimal.equal?(Decimal.new("0"), convert_as("0", :decimal, min: Decimal.new(0)))
+      assert_conversion_error("-0.1", :decimal, min: 0)
+      assert_conversion_error("1.01", :decimal, max: 1)
+      assert_conversion_error("Infinity", :decimal, max: 1)
+      assert_conversion_error("NaN", :decimal, min: 0)
+      assert Decimal.inf?(convert_as("Infinity", :decimal, min: 0))
+      assert Decimal.equal?(Decimal.new("0.5"), convert_as(nil, :decimal, min: 0, default: "0.5"))
+
+      assert_config_error("`:default` is not permitted by `:min`", nil, :decimal,
+        min: 1,
+        default: "0.5"
+      )
+
+      assert_config_error("`:min` must be less than `:max`", nil, :decimal,
+        min: "1.0",
+        max: 1
+      )
+
+      assert_config_error("`:min` is not a valid decimal", nil, :decimal, min: "x")
+      assert_config_error("`:max` must be a finite decimal", nil, :decimal, max: "Infinity")
+      assert_config_error("`:min` must be a finite decimal", nil, :decimal, min: "NaN")
+    end
+
+    test "timeout" do
+      assert 5000 == convert_as("5s", :timeout, min: "1s", max: [minute: 1])
+      assert 1000 == convert_as("1000", :timeout, min: Duration.new!(second: 1))
+      assert :infinity == convert_as("infinity", :timeout, min: 1)
+      assert_conversion_error("infinity", :timeout, max: "1h")
+      assert_conversion_error("500", :timeout, min: "1s")
+      assert_conversion_error("2m", :timeout, max: 60_000)
+      assert 2000 == convert_as(nil, :timeout, max: "1m", default: "2s")
+
+      assert_config_error("`:default` is not permitted by `:max`", nil, :timeout,
+        max: "1m",
+        default: :infinity
+      )
+
+      assert_config_error("`:default` is not permitted by `:min`", nil, :timeout,
+        min: "1m",
+        default: "1s"
+      )
+
+      assert_config_error("`:min` must be less than `:max`", nil, :timeout,
+        min: "1m",
+        max: 60_000
+      )
+
+      assert_config_error("`:min` must be a finite timeout", nil, :timeout, min: :infinity)
+      assert_config_error("`:max` must be a finite timeout", nil, :timeout, max: "infinity")
+      assert_config_error("`:max` is not a valid timeout", nil, :timeout, max: "X")
+    end
+
+    test "max is the default when no default is provided" do
+      assert 60_000 == convert_as(nil, :timeout, max: "1m")
+      assert 60_000 == convert_as(nil, :timeout, min: "1s", max: "1m")
+      assert :infinity == convert_as(nil, :timeout, min: "1s")
+      assert 5000 == convert_as(nil, :timeout, max: "1m", default: "5s")
+    end
+
+    test "duration" do
+      assert Duration.new!(second: 5) == convert_as("PT5S", :duration, min: "PT1S", max: "PT1M")
+
+      assert Duration.new!(day: 1) ==
+               convert_as("P1D", :duration, max: Duration.new!(week: 1))
+
+      assert Duration.new!(second: 1, microsecond: {500_000, 1}) ==
+               convert_as("PT1.5S", :duration, min: "PT1S")
+
+      assert_conversion_error("PT0.5S", :duration, min: "PT1S")
+      assert_conversion_error("P2W", :duration, max: "P1W")
+      assert_conversion_error("P1M", :duration, max: "P400D")
+      assert_conversion_error("P1Y", :duration, min: "PT1S")
+
+      assert Duration.new!(minute: 5) ==
+               convert_as(nil, :duration, max: "PT1H", default: "PT5M")
+
+      assert_config_error("`:default` is not permitted by `:max`", nil, :duration,
+        max: "PT1H",
+        default: "PT2H"
+      )
+
+      assert_config_error("`:default` is not permitted by `:min`", nil, :duration,
+        min: "PT1S",
+        default: "P1M"
+      )
+
+      assert_config_error("`:min` must be less than `:max`", nil, :duration,
+        min: "PT60S",
+        max: "PT1M"
+      )
+
+      assert_config_error("`:max` must not have years or months", nil, :duration, max: "P1M")
+      assert_config_error("`:min` must not have years or months", nil, :duration, min: "P1Y")
+      assert_config_error("`:min` is not a valid ISO 8601 duration", nil, :duration, min: "X")
+    end
+  end
+
   describe "conversion: url_base64" do
     setup do
       data = load_pem!("example.org")

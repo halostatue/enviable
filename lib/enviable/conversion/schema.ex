@@ -156,6 +156,57 @@ defmodule Enviable.Conversion.Schema do
 
   decimal_json = if has_decimal?, do: [{:struct, Decimal}], else: []
 
+  timeout_type =
+    {:or,
+     [
+       {:in, [:infinity]},
+       :non_neg_integer,
+       {:struct, Duration},
+       :string,
+       {:keyword_list,
+        Enum.map(
+          ~w[week day hour minute second millisecond]a,
+          &{&1, [type: :non_neg_integer]}
+        )}
+     ]}
+
+  # `:min` and `:max` for float, decimal, timeout, and duration. Bounds are written as
+  # `:default` is and converted the same way.
+  bound = fn key, spec, note ->
+    {label, other} =
+      case key do
+        :min -> {"minimum", :max}
+        :max -> {"maximum", :min}
+      end
+
+    doc = """
+    The #{label} permitted value (inclusive), accepted in the same forms as `:default` and
+    converted the same way. May be combined with `#{inspect(other)}`; `:min` must be less
+    than `:max`. #{note}
+    """
+
+    Keyword.put(spec, :doc, doc)
+  end
+
+  duration_bound_type = [type: {:or, [{:struct, Duration}, :string]}]
+
+  decimal_bound_type = [
+    type: {:or, [{:struct, Decimal}, :float, :integer, :string]},
+    type_spec: quote(do: Decimal.t() | float() | integer() | String.t())
+  ]
+
+  duration_bound_note = """
+  Must not have years or months, which have no fixed length. A value with years or
+  months does not satisfy `:min` or `:max`.
+  """
+
+  timeout_bound_type = [
+    type: timeout_type,
+    type_doc: "`t:Enviable.Conversion.timeout_default/0`",
+    type_plain: "timeout, Duration, string, or keyword list of time units",
+    type_spec: quote(do: Enviable.Conversion.timeout_default())
+  ]
+
   json_default_types = [
     :string,
     :boolean,
@@ -243,18 +294,23 @@ defmodule Enviable.Conversion.Schema do
         type: {:or, [{:struct, Duration}, :string]},
         doc: """
         The value to use if the variable is unset. Strings must be parseable by
-        `Duration.from_iso8601/1`.
+        `Duration.from_iso8601/1`. The default must satisfy `:min` and `:max`.
         """
-      ]
+      ],
+      min: bound.(:min, duration_bound_type, duration_bound_note),
+      max: bound.(:max, duration_bound_type, duration_bound_note)
     ],
     float: [
       default: [
         type: {:or, [:float, :integer, :string]},
         doc: """
         The value to use if the variable is unset. Integers are converted to float;
-        strings must parse cleanly as float.
+        strings must parse cleanly as float. The default must satisfy `:min` and
+        `:max`.
         """
-      ]
+      ],
+      min: bound.(:min, [type: {:or, [:float, :integer, :string]}], ""),
+      max: bound.(:max, [type: {:or, [:float, :integer, :string]}], "")
     ],
     integer: [
       base: [type: {:in, 2..36}, default: 10, doc: "The base for integer conversion."],
@@ -376,28 +432,21 @@ defmodule Enviable.Conversion.Schema do
     ],
     timeout: [
       default: [
-        type:
-          {:or,
-           [
-             {:in, [:infinity]},
-             :non_neg_integer,
-             {:struct, Duration},
-             :string,
-             {:keyword_list,
-              Enum.map(
-                ~w[week day hour minute second millisecond]a,
-                &{&1, [type: :non_neg_integer]}
-              )}
-           ]},
+        type: timeout_type,
         type_doc: "`t:Enviable.Conversion.timeout_default/0`",
         type_plain: "timeout, Duration, string, or keyword list of time units",
         type_spec: quote(do: Enviable.Conversion.timeout_default()),
         doc: """
         The value to use if the variable is unset: a timeout string, a `t:Duration.t/0`,
-        a `t:timeout/0`, or a keyword list as accepted by `Kernel.to_timeout/1`. The
-        default is `:infinity`.
+        a `t:timeout/0`, or a keyword list as accepted by `Kernel.to_timeout/1`.
+
+        The default is `:infinity`. A default must satisfy `:min` and `:max`. When
+        `:default` is not provided and `:max` is, the default is `:max`.
         """
-      ]
+      ],
+      min: bound.(:min, timeout_bound_type, "Must be finite. `:infinity` satisfies `:min`."),
+      max:
+        bound.(:max, timeout_bound_type, "Must be finite. `:infinity` does not satisfy `:max`.")
     ],
     elixir: [],
     erlang: [],
@@ -486,9 +535,13 @@ defmodule Enviable.Conversion.Schema do
           type_spec: quote(do: Decimal.t() | float() | integer() | String.t()),
           doc: """
           The value to use if the variable is unset. Floats, integers, and strings must
-          convert cleanly to `t:Decimal.t/0`.
+          convert cleanly to `t:Decimal.t/0`. The default must satisfy `:min` and `:max`.
           """
-        ]
+        ],
+        min:
+          bound.(:min, decimal_bound_type, "Must be finite. A NaN value does not satisfy `:min`."),
+        max:
+          bound.(:max, decimal_bound_type, "Must be finite. A NaN value does not satisfy `:max`.")
       )
     else
       definitions
