@@ -10,6 +10,15 @@ Enviable ships two optional Credo checks. Enable them in `.credo.exs` and add
 {Enviable.Credo.UnsafeEval, []}
 ```
 
+The checks run on every file Credo analyzes, not only
+`config/runtime.exs`. Credo's default `files: %{included: ...}` does not
+include `config/`, so add it to check `runtime.exs`:
+
+```elixir
+# .credo.exs
+files: %{included: ["config/", "lib/", "src/", "test/", "web/", "apps/*/lib/"]}
+```
+
 ## UnsafeAtom
 
 Flags conversions that create atoms from environment input, which can exhaust

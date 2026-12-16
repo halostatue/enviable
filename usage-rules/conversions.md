@@ -66,6 +66,50 @@ as_integer(v, base: 16)            # base must be 2..36
 as_float(v)
 ```
 
+### Constraints
+
+Numeric conversions can be constrained. A value outside the constraint
+raises `Enviable.ConversionError` (or returns `:error` from non-bang
+`fetch_env_as*`). An explicit `:default` outside it raises
+`Enviable.OptionError`, as do list default elements.
+
+Integer has three mutually exclusive constraint groups:
+
+```elixir
+as_integer(v, min: 1)                       # inclusive; min and/or max
+as_integer(v, min: 1, max: 64)              # min must be less than max
+as_integer(v, values: [1, 2, 3, 5, 7, 13])  # non-empty list of integers
+as_integer(v, range: 2..20//2)              # Range; a positive step is allowed
+as_integer(v, range: :uint16)               # :int8 | :uint8 | ... | :int128 | :uint128
+```
+
+Integer `min:`, `max:`, and `values:` must be integers, not strings. A single
+permitted value is `values: [v]`; `min: v, max: v` is rejected. Empty ranges
+and negative steps are rejected.
+
+Float, decimal, timeout, and duration accept inclusive `min:` and `max:`,
+written in the same forms as that type's `:default` and converted the same
+way:
+
+```elixir
+as_float(v, min: 0, max: "1.0")
+as_decimal(v, min: "0.01")
+as_timeout(v, min: "1s", max: [minute: 5])
+as_duration(v, min: "PT1S", max: "P1D")
+```
+
+- Bounds must be finite: no `:infinity` timeout bound, no `Infinity` or `NaN`
+  decimal bound.
+- A timeout value of `infinity` satisfies `min:` and fails `max:`. An unset
+  timeout without `:default` is `:max` (if given) instead of `:infinity`.
+- Duration bounds cannot have years or months, and a duration value with years
+  or months fails any bound.
+- A `NaN` decimal value fails any bound.
+
+Constraints apply through lists and encodings: `as_list(v, as: :integer,
+range: :uint8)` checks each element, and `as(v, {:base16, :integer}, range:
+:uint16)` checks the decoded integer.
+
 ### Atom / module
 
 ```elixir
@@ -164,6 +208,8 @@ as_list(v, as: :atom, downcase: true)
   (each converted), or a list already of the target type. Mixed lists are
   rejected: `{:list, :integer}` accepts `"1,2"`, `["1", "2"]`, or `[1, 2]`,
   but rejects `["1", 2]`.
+- A `:default` must satisfy the conversion's constraints (`min:`, `max:`,
+  `values:`, `range:`); see Constraints.
 - The `fetch_env_as*` / `fetch_*` families drop `:default` before conversion —
   a default makes no sense when absence raises or returns `:error`.
 
@@ -180,8 +226,8 @@ target remain supported.
 - `Enviable.OptionError` — an invalid, unknown, or misplaced option. The
   message names the variable, the type, and the problem, and never includes
   the option value.
-- `Enviable.ConversionError` — the value could not be converted. Names the
-  variable (and list element or default, where applicable) but never the
-  value.
+- `Enviable.ConversionError` — the value could not be converted, or
+  converted but falls outside a constraint. Names the variable (and list
+  element or default, where applicable) but never the value.
 - `Enviable.UnsupportedConversionError` — the conversion type itself is not
   supported.
