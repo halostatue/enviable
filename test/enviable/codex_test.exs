@@ -8,18 +8,36 @@ defmodule Enviable.CodexTest do
 
   @test_var "ENVIABLE_TEST_VAR"
 
-  setup do
-    System.delete_env(@test_var)
+  @variables [
+    "DECIMAL",
+    "DURATION",
+    "ENVIABLE_TAKE_A",
+    "ENVIABLE_TAKE_B",
+    "ENVIABLE_TAKE_C",
+    "FLAG",
+    "FLOAT",
+    "JSON",
+    "LIST",
+    "LOG_LEVEL",
+    "NAME",
+    "PEM",
+    "PORT",
+    "TERM",
+    "TIMEOUT",
+    "UNSET",
+    @test_var
+  ]
 
-    for v <- ~w[DECIMAL DURATION FLAG FLOAT JSON LIST LOG_LEVEL NAME PEM PORT TERM TIMEOUT UNSET],
-        do: System.delete_env(v)
+  setup do
+    clear(@variables)
+
+    on_exit(fn -> clear(@variables) end)
 
     :ok
   end
 
   describe "env_set?/1 and env_unset?/1" do
     test "report the live environment for a name" do
-      System.delete_env(@test_var)
       assert Codex.env_unset?(@test_var)
       refute Codex.env_set?(@test_var)
 
@@ -35,7 +53,7 @@ defmodule Enviable.CodexTest do
       assert Codex.env_set?(unset_struct)
       refute Codex.env_unset?(unset_struct)
 
-      System.delete_env(@test_var)
+      Codex.delete_env(@test_var)
       refute Codex.env_set?(unset_struct)
       assert Codex.env_unset?(unset_struct)
     end
@@ -464,6 +482,125 @@ defmodule Enviable.CodexTest do
     end
   end
 
+  describe "take_env/1 and take_env!/1" do
+    test "omits unset variables and keeps plain values as strings" do
+      System.put_env("ENVIABLE_TAKE_A", "a")
+
+      assert Codex.take_env(["ENVIABLE_TAKE_A", "ENVIABLE_TAKE_B"]) == %{
+               "ENVIABLE_TAKE_A" => "a"
+             }
+
+      assert Codex.take_env([]) == %{}
+    end
+
+    test "secure entries are closures and stay in the environment" do
+      System.put_env("ENVIABLE_TAKE_A", "a")
+      System.put_env("ENVIABLE_TAKE_B", "b")
+
+      env = Codex.take_env(secure: "ENVIABLE_TAKE_A", secure: ["ENVIABLE_TAKE_B"])
+
+      assert env["ENVIABLE_TAKE_A"].() == "a"
+      assert env["ENVIABLE_TAKE_B"].() == "b"
+      assert System.get_env("ENVIABLE_TAKE_A") == "a"
+      assert System.get_env("ENVIABLE_TAKE_B") == "b"
+    end
+
+    test "once entries are closures and are erased" do
+      System.put_env("ENVIABLE_TAKE_A", "a")
+      System.put_env("ENVIABLE_TAKE_B", "b")
+      System.put_env("ENVIABLE_TAKE_C", "c")
+
+      env = Codex.take_env(["ENVIABLE_TAKE_A", once: ["ENVIABLE_TAKE_B", "ENVIABLE_TAKE_C"]])
+
+      assert env["ENVIABLE_TAKE_A"] == "a"
+      assert env["ENVIABLE_TAKE_B"].() == "b"
+      assert env["ENVIABLE_TAKE_C"].() == "c"
+      assert System.get_env("ENVIABLE_TAKE_A") == "a"
+      assert System.get_env("ENVIABLE_TAKE_B") == nil
+      assert System.get_env("ENVIABLE_TAKE_C") == nil
+    end
+
+    test "uses the strongest mode when a name is repeated" do
+      System.put_env("ENVIABLE_TAKE_A", "a")
+      System.put_env("ENVIABLE_TAKE_B", "b")
+
+      env =
+        Codex.take_env([
+          "ENVIABLE_TAKE_A",
+          {:secure, "ENVIABLE_TAKE_A"},
+          {:once, "ENVIABLE_TAKE_A"},
+          "ENVIABLE_TAKE_B",
+          {:secure, "ENVIABLE_TAKE_B"}
+        ])
+
+      assert env["ENVIABLE_TAKE_A"].() == "a"
+      assert System.get_env("ENVIABLE_TAKE_A") == nil
+      assert env["ENVIABLE_TAKE_B"].() == "b"
+      assert System.get_env("ENVIABLE_TAKE_B") == "b"
+    end
+
+    test "keeps the stronger mode when a weaker one is requested later" do
+      System.put_env("ENVIABLE_TAKE_A", "a")
+      System.put_env("ENVIABLE_TAKE_B", "b")
+
+      env =
+        Codex.take_env([
+          {:once, "ENVIABLE_TAKE_A"},
+          {:secure, "ENVIABLE_TAKE_A"},
+          "ENVIABLE_TAKE_A",
+          {:secure, "ENVIABLE_TAKE_B"},
+          "ENVIABLE_TAKE_B"
+        ])
+
+      assert env["ENVIABLE_TAKE_A"].() == "a"
+      assert System.get_env("ENVIABLE_TAKE_A") == nil
+      assert env["ENVIABLE_TAKE_B"].() == "b"
+      assert System.get_env("ENVIABLE_TAKE_B") == "b"
+    end
+
+    test "the result works with get_env_map/3 and as_*" do
+      System.put_env("ENVIABLE_TAKE_A", "4000")
+      env = Codex.take_env([{:once, "ENVIABLE_TAKE_A"}])
+
+      assert env |> Codex.get_env_map("ENVIABLE_TAKE_A") |> Codex.as_integer() == 4000
+      assert env |> Codex.get_env_map("ENVIABLE_TAKE_B") |> Value.unset?()
+    end
+
+    test "rejects invalid entries" do
+      assert_raise ArgumentError, ~r/expects a list/, fn -> Codex.take_env("A") end
+      assert_raise ArgumentError, ~r/expects a name/, fn -> Codex.take_env([:a]) end
+      assert_raise ArgumentError, ~r/expects a name/, fn -> Codex.take_env(other: "A") end
+      assert_raise ArgumentError, ~r/expects variable names/, fn -> Codex.take_env(once: [:a]) end
+    end
+
+    test "take_env! returns the same result when everything is set" do
+      System.put_env("ENVIABLE_TAKE_A", "a")
+      System.put_env("ENVIABLE_TAKE_B", "b")
+
+      env = Codex.take_env!(["ENVIABLE_TAKE_A", once: "ENVIABLE_TAKE_B"])
+
+      assert env["ENVIABLE_TAKE_A"] == "a"
+      assert env["ENVIABLE_TAKE_B"].() == "b"
+      assert System.get_env("ENVIABLE_TAKE_B") == nil
+    end
+
+    test "take_env! lists every unset variable and erases nothing" do
+      System.put_env("ENVIABLE_TAKE_A", "a")
+
+      error =
+        assert_raise Enviable.EnvTakeError, fn ->
+          Codex.take_env!([
+            {:once, "ENVIABLE_TAKE_A"},
+            "ENVIABLE_TAKE_B",
+            {:secure, "ENVIABLE_TAKE_C"}
+          ])
+        end
+
+      assert error.envs == ["ENVIABLE_TAKE_B", "ENVIABLE_TAKE_C"]
+      assert System.get_env("ENVIABLE_TAKE_A") == "a"
+    end
+  end
+
   describe "fetch_env_map!/3 with :if_empty" do
     test "replaces or raises for empty map values" do
       env = %{@test_var => ""}
@@ -486,5 +623,11 @@ defmodule Enviable.CodexTest do
       assert Value.secure?(value)
       assert to_string(value) == "d"
     end
+  end
+
+  defp clear(variables) do
+    variables
+    |> List.wrap()
+    |> Enum.each(&System.delete_env/1)
   end
 end

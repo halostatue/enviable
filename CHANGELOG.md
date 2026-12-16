@@ -1,5 +1,15 @@
 # Enviable Changelog
 
+## 3.3.0 / 2026-12-16
+
+- Added `Enviable.Codex.take_env/1` and `take_env!/1`, returning an
+  environment map of selected variables. `take_env/1` omits unset variables
+  and `take_env!/1` raises on any unset variable.
+
+  ```elixir
+  take_env(["DATABASE_HOSTNAME", "DATABASE_USERNAME", once: "DATABASE_PASSWORD"])
+  ```
+
 ## 3.2.0 / 2026-12-10
 
 > Implemented with [Kiro][kiro], with auto routing.
