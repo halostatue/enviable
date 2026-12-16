@@ -18,15 +18,17 @@ Enviable 3 adds the `Enviable.Codex` interface. It's not interoperable with
 `Enviable`, and only one should be used, not both in the same module. The main
 new features in Codex are:
 
-- value retrieval separate from conversion;
+- value retrieval separate from conversion
 - support for environment maps (returned from Dotenvy and Envious, or
   `System.get_env/0`) with `fetch_env_map/2`, `fetch_env_map!/2`, and
-  `get_env_map/2,3`;
+  `get_env_map/2,3`
 - once-only retrieval (get and erase) with `fetch_env_once/1`,
-  `fetch_env_once!/1`, and `get_env_once/1,2`; and
+  `fetch_env_once!/1`, and `get_env_once/1,2`
 - optional paranoid value handling, where retrieved values are stored in
-  closures.
+  closures
 - improved default handling with `default/3` (new in 3.2)
+- `take_env/1` and `take_env!/1` to get an environment map from the system
+  environment table similar to `Map.take/2` (new in 3.3)
 
 All Enviable.Codex value retrieval functions all return a struct implementing
 `String.Chars`; it can be used in string interpolation just like values from
