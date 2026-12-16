@@ -42,6 +42,8 @@ defmodule Enviable.Conversion.Schema do
 
   decimal_primitive = if has_decimal?, do: [:decimal], else: []
 
+  @integer_ranges ~w[int8 uint8 int16 uint16 int32 uint32 int64 uint64 int128 uint128]a
+
   @primitives [
     :atom,
     :boolean,
@@ -260,7 +262,47 @@ defmodule Enviable.Conversion.Schema do
         type: {:or, [:integer, :string]},
         doc: """
         The value to use if the variable is unset. Strings must be expressed in `:base`
-        and convert cleanly to an integer.
+        and convert cleanly to an integer. The default must satisfy `:min`, `:max`,
+        `:values`, or `:range`.
+        """
+      ],
+      min: [
+        type: :integer,
+        doc: """
+        The minimum permitted value (inclusive). May be combined with `:max`, which must
+        be greater.
+
+        Mutually exclusive with `:values` and `:range`.
+        """
+      ],
+      max: [
+        type: :integer,
+        doc: """
+        The maximum permitted value (inclusive). May be combined with `:min`.
+
+        Mutually exclusive with `:values` and `:range`.
+        """
+      ],
+      values: [
+        type: {:list, :integer},
+        doc: """
+        The permitted values. Must not be empty.
+
+        Mutually exclusive with `:min`, `:max`, and `:range`.
+        """
+      ],
+      range: [
+        type: {:or, [{:in, @integer_ranges}, {:struct, Range}]},
+        type_doc: "`t:Enviable.Conversion.integer_range/0` or `t:Range.t/0`",
+        type_plain: "integer range name or Range",
+        type_spec: quote(do: Enviable.Conversion.integer_range() | Range.t()),
+        doc: """
+        The permitted range of values. Either a `t:Range.t/0` (which may have a positive
+        step, such as `2..20//2` for even numbers from 2 to 20) or a fixed-width integer
+        range name: `:int8`, `:uint8`, `:int16`, `:uint16`, `:int32`, `:uint32`, `:int64`,
+        `:uint64`, `:int128`, or `:uint128`. Ranges must not be empty.
+
+        Mutually exclusive with `:min`, `:max`, and `:values`.
         """
       ]
     ],
@@ -718,13 +760,6 @@ defmodule Enviable.Conversion.Schema do
     TypeSpec.union(specs)
   end
 
-  defp if_empty_entry(opts) do
-    case Keyword.get(opts, :if_empty) do
-      nil -> []
-      family -> [if_empty: Map.fetch!(@if_empty, family)]
-    end
-  end
-
   # Returns the compiled schema for a single conversion layer.
   @spec schema(atom()) :: NimbleOptions.t()
   def schema(type), do: Map.fetch!(@schemas, type)
@@ -752,6 +787,33 @@ defmodule Enviable.Conversion.Schema do
     end
   end
 
+  @doc false
+  @spec unknown_reason([atom()], [atom()]) :: String.t()
+  # Every conversion type has `:or_raise`. `known` shouldn't be empty, but safety first.
+  def unknown_reason(unknown, []) do
+    "#{unknown_noun(unknown)} #{format_keys(unknown)} (no options are supported)"
+  end
+
+  def unknown_reason(unknown, known) do
+    "#{unknown_noun(unknown)} #{format_keys(unknown)} (supported: #{format_keys(known)})"
+  end
+
+  @doc false
+  def __compiled_pattern__(pattern) do
+    if is_tuple(pattern) do
+      {:ok, pattern}
+    else
+      {:error, "expected a compiled pattern from :binary.compile_pattern/1"}
+    end
+  end
+
+  defp if_empty_entry(opts) do
+    case Keyword.get(opts, :if_empty) do
+      nil -> []
+      family -> [if_empty: Map.fetch!(@if_empty, family)]
+    end
+  end
+
   defp check_unknown(type, opts) do
     known = keys(type)
 
@@ -765,17 +827,6 @@ defmodule Enviable.Conversion.Schema do
       [] -> :ok
       unknown -> {:error, unknown, unknown_reason(unknown, known)}
     end
-  end
-
-  @doc false
-  @spec unknown_reason([atom()], [atom()]) :: String.t()
-  # Every conversion type has `:or_raise`. `known` shouldn't be empty, but safety first.
-  def unknown_reason(unknown, []) do
-    "#{unknown_noun(unknown)} #{format_keys(unknown)} (no options are supported)"
-  end
-
-  def unknown_reason(unknown, known) do
-    "#{unknown_noun(unknown)} #{format_keys(unknown)} (supported: #{format_keys(known)})"
   end
 
   defp unknown_noun([_]), do: "unknown option"
@@ -793,14 +844,5 @@ defmodule Enviable.Conversion.Schema do
       |> Map.fetch!(top)
 
     {:error, top, "invalid `#{inspect(top)}` value (expected #{expected})"}
-  end
-
-  @doc false
-  def __compiled_pattern__(pattern) do
-    if is_tuple(pattern) do
-      {:ok, pattern}
-    else
-      {:error, "expected a compiled pattern from :binary.compile_pattern/1"}
-    end
   end
 end

@@ -1866,21 +1866,14 @@ defmodule Enviable.Codex do
   @doc group: "Env"
   @spec take_env([take_entry()]) :: Value.env_map()
   def take_env(entries) do
-    modes = take_modes!(entries)
+    found =
+      entries
+      |> take_modes!()
+      |> Enum.flat_map(&take_found/1)
 
-    taken =
-      modes
-      |> Enum.flat_map(fn {name, mode} ->
-        case System.fetch_env(name) do
-          {:ok, value} -> [{name, mode, value}]
-          :error -> []
-        end
-      end)
-      |> Map.new(modes, fn {name, mode, value} -> {name, take_value(value, mode)} end)
+    for {name, :once, _value} <- found, do: delete_env(name)
 
-    for {name, :once, _value} <- modes, do: delete_env(name)
-
-    taken
+    Map.new(found, fn {name, mode, value} -> {name, take_value(value, mode)} end)
   end
 
   @doc """
@@ -2751,6 +2744,13 @@ defmodule Enviable.Codex do
   defp stronger_take_mode(_, :once), do: :once
   defp stronger_take_mode(:secure, _), do: :secure
   defp stronger_take_mode(_, mode), do: mode
+
+  defp take_found({name, mode}) do
+    case System.fetch_env(name) do
+      {:ok, value} -> [{name, mode, value}]
+      :error -> []
+    end
+  end
 
   if not @paranoid do
     defp take_value(value, :plain), do: value

@@ -326,6 +326,180 @@ defmodule Enviable.ConversionTest do
         default: 3.5
       )
     end
+
+    test "min and max" do
+      assert 1 == convert_as("1", :integer, min: 1)
+      assert_conversion_error("0", :integer, min: 1)
+      assert 10 == convert_as("10", :integer, max: 10)
+      assert_conversion_error("11", :integer, max: 10)
+      assert 5 == convert_as("5", :integer, min: 1, max: 10)
+      assert_conversion_error("0", :integer, min: 1, max: 10)
+      assert_conversion_error("11", :integer, min: 1, max: 10)
+    end
+
+    test "min not less than max" do
+      for {min, max} <- [{2, 1}, {1, 1}] do
+        assert_config_error(
+          "`:min` must be less than `:max` (use `values: [value]` for a single value)",
+          "1",
+          :integer,
+          min: min,
+          max: max
+        )
+      end
+    end
+
+    test "non-integer min or max" do
+      assert_config_error("invalid `:min` value (expected integer)", "1", :integer, min: "1")
+      assert_config_error("invalid `:max` value (expected integer)", "1", :integer, max: 1.0)
+    end
+
+    test "values" do
+      assert 5 == convert_as("5", :integer, values: [1, 2, 3, 5, 7, 13])
+      assert_conversion_error("4", :integer, values: [1, 2, 3, 5, 7, 13])
+      assert 255 == convert_as("ff", :integer, base: 16, values: [255])
+    end
+
+    test "empty or non-integer values" do
+      assert_config_error("`:values` cannot be empty", "1", :integer, values: [])
+
+      assert_config_error(
+        "invalid `:values` value (expected a list of integer)",
+        "1",
+        :integer,
+        values: ["1"]
+      )
+    end
+
+    test "range" do
+      assert 4 == convert_as("4", :integer, range: 2..20//2)
+      assert_conversion_error("5", :integer, range: 2..20//2)
+      assert_conversion_error("22", :integer, range: 2..20//2)
+      assert 1 == convert_as("1", :integer, range: 1..1)
+    end
+
+    test "named ranges" do
+      for {name, first, last} <- [
+            {:int8, -128, 127},
+            {:uint8, 0, 255},
+            {:int16, -32_768, 32_767},
+            {:uint16, 0, 65_535},
+            {:int32, -2_147_483_648, 2_147_483_647},
+            {:uint32, 0, 4_294_967_295},
+            {:int64, -Integer.pow(2, 63), Integer.pow(2, 63) - 1},
+            {:uint64, 0, Integer.pow(2, 64) - 1},
+            {:int128, -Integer.pow(2, 127), Integer.pow(2, 127) - 1},
+            {:uint128, 0, Integer.pow(2, 128) - 1}
+          ] do
+        assert first == convert_as(to_string(first), :integer, range: name)
+        assert last == convert_as(to_string(last), :integer, range: name)
+        assert_conversion_error(to_string(first - 1), :integer, range: name)
+        assert_conversion_error(to_string(last + 1), :integer, range: name)
+      end
+    end
+
+    test "invalid ranges" do
+      assert_config_error("`:range` cannot be empty", "1", :integer, range: 1..0//1)
+
+      assert_config_error(
+        "`:range` must not have a negative step",
+        "1",
+        :integer,
+        range: 10..1//-1
+      )
+
+      assert_config_error(
+        "invalid `:range` value (expected integer range name or Range)",
+        "1",
+        :integer,
+        range: :int7
+      )
+    end
+
+    test "constraint groups are mutually exclusive" do
+      reason = "(`:min` and `:max`, `:values`, and `:range` are mutually exclusive)"
+
+      assert_config_error("`:min`, `:values` cannot be combined #{reason}", "1", :integer,
+        min: 1,
+        values: [1]
+      )
+
+      assert_config_error("`:max`, `:range` cannot be combined #{reason}", "1", :integer,
+        max: 1,
+        range: 1..2
+      )
+
+      assert_config_error("`:values`, `:range` cannot be combined #{reason}", "1", :integer,
+        values: [1],
+        range: 1..2
+      )
+
+      assert_config_error(
+        "`:min`, `:max`, `:values`, `:range` cannot be combined #{reason}",
+        "1",
+        :integer,
+        min: 1,
+        max: 2,
+        values: [1],
+        range: 1..2
+      )
+    end
+
+    test "default must satisfy the constraint" do
+      assert 4 == convert_as(nil, :integer, range: 2..20//2, default: 4)
+      assert 4 == convert_as(nil, :integer, range: 2..20//2, default: "4")
+      assert 3 == convert_as(nil, :integer, values: [3], default: 3)
+      assert 1 == convert_as(nil, :integer, min: 1, default: 1)
+
+      assert_config_error("`:default` is not permitted by `:min`", nil, :integer,
+        min: 1,
+        default: 0
+      )
+
+      assert_config_error("`:default` is not permitted by `:max`", nil, :integer,
+        max: 1,
+        default: "2"
+      )
+
+      assert_config_error("`:default` is not permitted by `:min` and `:max`", nil, :integer,
+        min: 1,
+        max: 2,
+        default: 3
+      )
+
+      assert_config_error("`:default` is not permitted by `:values`", nil, :integer,
+        values: [1],
+        default: 2
+      )
+
+      assert_config_error("`:default` is not permitted by `:range`", nil, :integer,
+        range: :uint8,
+        default: -1
+      )
+    end
+
+    test "constraints apply to list elements and list defaults" do
+      assert [1, 2] == convert_as("1,2", {:list, :integer}, range: :uint8)
+
+      assert_raise Enviable.ConversionError, fn ->
+        convert_as("1,256", {:list, :integer}, range: :uint8)
+      end
+
+      assert [1, 2] == convert_as(nil, {:list, :integer}, range: :uint8, default: [1, 2])
+      assert [1, 2] == convert_as(nil, {:list, :integer}, range: :uint8, default: "1,2")
+
+      assert_raise Enviable.OptionError, ~r/`:default` is not permitted by `:range`/, fn ->
+        convert_as(nil, {:list, :integer}, range: :uint8, default: [1, 256])
+      end
+    end
+
+    test "constraints apply to encoded integers" do
+      assert 65_535 == convert_as("3635353335", {:base16, :integer}, range: :uint16)
+
+      assert_raise Enviable.ConversionError, fn ->
+        convert_as("3635353336", {:base16, :integer}, range: :uint16)
+      end
+    end
   end
 
   describe "conversion: charlist" do
@@ -1311,7 +1485,7 @@ defmodule Enviable.ConversionTest do
   describe "option validation" do
     test "unknown options are rejected" do
       assert_config_error(
-        "unknown option `:bsae` (supported: `:base`, `:default`, `:or_raise`)",
+        "unknown option `:bsae` (supported: `:base`, `:default`, `:min`, `:max`, `:values`, `:range`, `:or_raise`)",
         "1",
         :integer,
         bsae: 16
@@ -1321,7 +1495,7 @@ defmodule Enviable.ConversionTest do
     test "multiple unknown options are listed together" do
       assert_config_error(
         # spellchecker:ignore-next-line
-        "unknown options `:bsae`, `:dfault` (supported: `:base`, `:default`, `:or_raise`)",
+        "unknown options `:bsae`, `:dfault` (supported: `:base`, `:default`, `:min`, `:max`, `:values`, `:range`, `:or_raise`)",
         "1",
         :integer,
         bsae: 16,
@@ -1358,7 +1532,7 @@ defmodule Enviable.ConversionTest do
 
     test "composite unknown options list both layers" do
       assert_config_error(
-        "unknown option `:padding` \(supported: `:case`, `:base`, `:or_raise`\)",
+        "unknown option `:padding` \(supported: `:case`, `:base`, `:min`, `:max`, `:values`, `:range`, `:or_raise`\)",
         "ff",
         {:base16, :integer},
         padding: true
@@ -1409,7 +1583,7 @@ defmodule Enviable.ConversionTest do
 
       error =
         assert_config_error(
-          "unknown option `:bsae` (supported: `:base`, `:default`, `:or_raise`)",
+          "unknown option `:bsae` (supported: `:base`, `:default`, `:min`, `:max`, `:values`, `:range`, `:or_raise`)",
           "1",
           :integer,
           bsae: 16

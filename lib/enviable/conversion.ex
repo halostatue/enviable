@@ -67,6 +67,33 @@ defmodule Enviable.Conversion do
   @type convert_integer :: :integer
 
   @typedoc """
+  Fixed-width integer range names for the `:range` option of `t:convert_integer/0`.
+
+  - `:int8`: `-128..127`
+  - `:uint8`: `0..255`
+  - `:int16`: `-32_768..32_767`
+  - `:uint16`: `0..65_535`
+  - `:int32`: `-2_147_483_648..2_147_483_647`
+  - `:uint32`: `0..4_294_967_295`
+  - `:int64`: `-2⁶³..2⁶³ - 1`
+  - `:uint64`: `0..2⁶⁴ - 1`
+  - `:int128`: `-2¹²⁷..2¹²⁷ - 1`
+  - `:uint128`: `0..2¹²⁸ - 1`
+  """
+  @typedoc since: "3.3.0"
+  @type integer_range ::
+          :int8
+          | :uint8
+          | :int16
+          | :uint16
+          | :int32
+          | :uint32
+          | :int64
+          | :uint64
+          | :int128
+          | :uint128
+
+  @typedoc """
   Indicates a conversion to `t:charlist/0`.
 
   ### Options
@@ -783,10 +810,17 @@ defmodule Enviable.Conversion do
     end
   end
 
-  defp convert_to(:integer, value, %{base: base}) do
+  defp convert_to(:integer, value, %{base: base} = config) do
     case Integer.parse(value, base) do
-      {integer, ""} -> {:ok, integer}
-      _ -> :error
+      {integer, ""} ->
+        if Config.integer_permitted?(integer, Map.get(config, :constraint)) do
+          {:ok, integer}
+        else
+          :error
+        end
+
+      _ ->
+        :error
     end
   end
 

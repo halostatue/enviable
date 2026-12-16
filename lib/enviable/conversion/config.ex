@@ -47,8 +47,33 @@ defmodule Enviable.Conversion.Config do
   ]
   @log_levels_map Map.new(@log_levels, &{Atom.to_string(&1), &1})
 
+  @integer_ranges %{
+    int8: -0x80..0x7F,
+    uint8: 0..0xFF,
+    int16: -0x8000..0x7FFF,
+    uint16: 0..0xFFFF,
+    int32: -0x8000_0000..0x7FFF_FFFF,
+    uint32: 0..0xFFFF_FFFF,
+    int64: -0x8000_0000_0000_0000..0x7FFF_FFFF_FFFF_FFFF,
+    uint64: 0..0xFFFF_FFFF_FFFF_FFFF,
+    int128: -0x8000_0000_0000_0000_0000_0000_0000_0000..0x7FFF_FFFF_FFFF_FFFF_FFFF_FFFF_FFFF_FFFF,
+    uint128: 0..0xFFFF_FFFF_FFFF_FFFF_FFFF_FFFF_FFFF_FFFF
+  }
+
+  @integer_constraint_keys [:min, :max, :values, :range]
+
   @typedoc "An error: the failing option key (or keys), and a reason without option values."
   @type error :: {:error, nil | atom() | [atom()], String.t()}
+
+  @typedoc """
+  A prepared integer constraint: `nil` (none), `{:bounds, min, max}` (either may be
+  `nil`), `{:values, MapSet.t()}`, or `{:range, Range.t()}`.
+  """
+  @type integer_constraint ::
+          nil
+          | {:bounds, nil | integer(), nil | integer()}
+          | {:values, MapSet.t(integer())}
+          | {:range, Range.t()}
 
   @doc """
   Validates and prepares the options for a single conversion layer.
@@ -61,6 +86,29 @@ defmodule Enviable.Conversion.Config do
          {:ok, config} <- prepare(type, Map.new(opts)) do
       {:ok, apply_or_raise(config, opts)}
     end
+  end
+
+  @doc """
+  Prepares `value` as a `:default` for `type` using a config returned by parse/2. Used for
+  the elements of non-string list defaults.
+  """
+  @spec prepare_default(atom(), term(), map()) :: {:ok, term()} | error()
+  def prepare_default(type, value, config) do
+    with {:ok, validated} <- Schema.validate(type, default: value) do
+      default(type, Keyword.fetch!(validated, :default), config)
+    end
+  end
+
+  @doc """
+  Returns `true` if `value` satisfies the prepared integer `constraint`.
+  """
+  @spec integer_permitted?(integer(), integer_constraint()) :: boolean()
+  def integer_permitted?(_value, nil), do: true
+  def integer_permitted?(value, {:range, range}), do: value in range
+  def integer_permitted?(value, {:values, values}), do: MapSet.member?(values, value)
+
+  def integer_permitted?(value, {:bounds, min, max}) do
+    (is_nil(min) or value >= min) and (is_nil(max) or value <= max)
   end
 
   # `:or_raise` is mutually exclusive with `:default`.
@@ -90,17 +138,6 @@ defmodule Enviable.Conversion.Config do
     end
   end
 
-  @doc """
-  Prepares `value` as a `:default` for `type` using a config returned by parse/2. Used for
-  the elements of non-string list defaults.
-  """
-  @spec prepare_default(atom(), term(), map()) :: {:ok, term()} | error()
-  def prepare_default(type, value, config) do
-    with {:ok, validated} <- Schema.validate(type, default: value) do
-      default(type, Keyword.fetch!(validated, :default), config)
-    end
-  end
-
   defp prepare(type, opts) when type in [:atom, :safe_atom, :module, :safe_module] do
     with {:ok, casefold} <- casefold(opts),
          {:ok, allowed} <- allowed(type, opts) do
@@ -127,7 +164,11 @@ defmodule Enviable.Conversion.Config do
     end
   end
 
-  defp prepare(:integer, opts), do: with_default(:integer, opts, %{base: opts.base}, nil)
+  defp prepare(:integer, opts) do
+    with {:ok, constraint} <- integer_constraint(opts) do
+      with_default(:integer, opts, %{base: opts.base, constraint: constraint}, nil)
+    end
+  end
 
   defp prepare(:json, opts),
     do: with_default(:json, opts, %{engine: Map.get(opts, :engine, @default_engine)}, nil)
@@ -243,10 +284,18 @@ defmodule Enviable.Conversion.Config do
     end
   end
 
-  defp default(:integer, value, %{base: base}) when is_binary(value) do
+  defp default(:integer, value, %{base: base} = config) when is_binary(value) do
     case Integer.parse(value, base) do
-      {integer, ""} -> {:ok, integer}
+      {integer, ""} -> default(:integer, integer, config)
       _ -> {:error, :default, "`:default` is not a valid base #{base} integer"}
+    end
+  end
+
+  defp default(:integer, value, config) when is_integer(value) do
+    if integer_permitted?(value, Map.get(config, :constraint)) do
+      {:ok, value}
+    else
+      {:error, :default, "`:default` is not permitted by #{constraint_name(config.constraint)}"}
     end
   end
 
@@ -326,4 +375,62 @@ defmodule Enviable.Conversion.Config do
   defp boolean_matchers(%{truthy: truthy}), do: {:ok, {truthy, nil}}
   defp boolean_matchers(%{falsy: falsy}), do: {:ok, {nil, falsy}}
   defp boolean_matchers(_opts), do: {:ok, {~w[1 true], nil}}
+
+  # `:min`/`:max`, `:values`, and `:range` are mutually exclusive groups.
+  defp integer_constraint(opts) do
+    present = Enum.filter(@integer_constraint_keys, &Map.has_key?(opts, &1))
+    groups = present |> Enum.map(&integer_constraint_group/1) |> Enum.uniq()
+
+    case groups do
+      [] ->
+        {:ok, nil}
+
+      [:bounds] ->
+        integer_bounds(Map.get(opts, :min), Map.get(opts, :max))
+
+      [:values] ->
+        integer_values(opts.values)
+
+      [:range] ->
+        integer_range(opts.range)
+
+      _ ->
+        {:error, present,
+         "#{Enum.map_join(present, ", ", &"`#{inspect(&1)}`")} cannot be combined " <>
+           "(`:min` and `:max`, `:values`, and `:range` are mutually exclusive)"}
+    end
+  end
+
+  defp integer_constraint_group(key) when key in [:min, :max], do: :bounds
+  defp integer_constraint_group(key), do: key
+
+  defp integer_bounds(min, max) when is_integer(min) and is_integer(max) and min >= max,
+    do:
+      {:error, [:min, :max],
+       "`:min` must be less than `:max` (use `values: [value]` for a single value)"}
+
+  defp integer_bounds(min, max), do: {:ok, {:bounds, min, max}}
+
+  defp integer_values([]), do: {:error, :values, "`:values` cannot be empty"}
+  defp integer_values(values), do: {:ok, {:values, MapSet.new(values)}}
+
+  defp integer_range(name) when is_atom(name),
+    do: {:ok, {:range, Map.fetch!(@integer_ranges, name)}}
+
+  defp integer_range(%Range{step: step}) when step < 0,
+    do: {:error, :range, "`:range` must not have a negative step"}
+
+  defp integer_range(%Range{} = range) do
+    if Range.size(range) == 0 do
+      {:error, :range, "`:range` cannot be empty"}
+    else
+      {:ok, {:range, range}}
+    end
+  end
+
+  defp constraint_name({:bounds, _min, nil}), do: "`:min`"
+  defp constraint_name({:bounds, nil, _max}), do: "`:max`"
+  defp constraint_name({:bounds, _min, _max}), do: "`:min` and `:max`"
+  defp constraint_name({:values, _values}), do: "`:values`"
+  defp constraint_name({:range, _range}), do: "`:range`"
 end

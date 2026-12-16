@@ -1,4 +1,5 @@
 (?i)actionlint
+(?i)jetenv
 (?i)kiro
 (?i)neurodiversity
 (?i)nvir('s)?
@@ -13,7 +14,6 @@ Dotenvy
 Ghostty
 Grinberg
 halostatue
-Jetenv
 Nijhof
 side_effect
 sobelow_skip
